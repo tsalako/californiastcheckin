@@ -26,6 +26,10 @@ const dashboardRoute = require("./routes/dashboard");
 const raffleRoutes = require("./routes/raffle");
 const retroRoutes = require("./routes/retro");
 const checkinRoutes = require("./routes/checkin");
+const {
+  isCheckInAuthorized,
+  requireCheckInToken,
+} = require("./utils/checkinToken");
 const { OAuth2Client } = require("google-auth-library");
 
 const app = express();
@@ -149,16 +153,8 @@ function envFlag(name) {
   return process.env[name] === "true";
 }
 
-function isAutoCheckInAuthorized(req) {
-  const autoToken = process.env.CHECKIN_AUTO_TOKEN;
-  if (!autoToken) return true;
-
-  const suppliedToken = req.query.checkin || req.query.autoToken;
-  return suppliedToken === autoToken;
-}
-
 app.get("/", (req, res) => {
-  const autoCheckInAuthorized = isAutoCheckInAuthorized(req);
+  const autoCheckInAuthorized = isCheckInAuthorized(req);
 
   res.render("index", {
     googleClientId: process.env.GCP_PROJECT_ID,
@@ -213,7 +209,7 @@ app.get("/hasPass", async (req, res) => {
   console.timeEnd("hasPass");
 });
 
-app.post("/create-pass", async (req, res) => {
+app.post("/create-pass", requireCheckInToken, async (req, res) => {
   const { email, name, platform } = req.body;
   console.time("createPass");
   try {
@@ -233,7 +229,7 @@ app.post("/create-pass", async (req, res) => {
   console.timeEnd("createPass");
 });
 
-app.post("/record-visit", async (req, res) => {
+app.post("/record-visit", requireCheckInToken, async (req, res) => {
   const { email, platform, name } = req.body;
   console.time("recordVisit");
   try {

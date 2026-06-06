@@ -14,22 +14,26 @@
       window.AUTO_CLICK_RECORDING_LINKS = <%= autoClickRecordingLinks ? 'true' : 'false' %>;
       window.CLOSE_AFTER_WALLET_REDIRECT = <%= closeAfterWalletRedirect ? 'true' : 'false' %>;
       window.UPDATE_APPLE_WALLET = <%= udpateAppleWallet ? 'true' : 'false' %>;
+      const checkInUrl = new URL(window.location.href);
+      window.CHECKIN_TOKEN =
+        checkInUrl.searchParams.get("checkin") ||
+        checkInUrl.searchParams.get("autoToken") ||
+        "";
 
       if (window.AUTO_CHECK_IN_AUTHORIZED) {
         // Strip the NFC token from the visible URL after this render is authorized.
         // The current auto flow can continue, but refresh/history reopens request `/`
-        // without the token and therefore fall back to the manual check-in path.
-        const initialUrl = new URL(window.location.href);
+        // without the token and therefore will not expose check-in actions.
         if (
-          initialUrl.searchParams.has("checkin") ||
-          initialUrl.searchParams.has("autoToken")
+          checkInUrl.searchParams.has("checkin") ||
+          checkInUrl.searchParams.has("autoToken")
         ) {
-          initialUrl.searchParams.delete("checkin");
-          initialUrl.searchParams.delete("autoToken");
+          checkInUrl.searchParams.delete("checkin");
+          checkInUrl.searchParams.delete("autoToken");
           window.history.replaceState(
             null,
             "",
-            initialUrl.pathname + initialUrl.search + initialUrl.hash
+            checkInUrl.pathname + checkInUrl.search + checkInUrl.hash
           );
         }
       }
@@ -219,6 +223,16 @@
         return data.identity || null;
       }
 
+      function checkInHeaders() {
+        const headers = { "Content-Type": "application/x-www-form-urlencoded" };
+        if (window.CHECKIN_TOKEN) headers["x-checkin-token"] = window.CHECKIN_TOKEN;
+        return headers;
+      }
+
+      function clearCheckInToken() {
+        window.CHECKIN_TOKEN = "";
+      }
+
       function decodeCredentialPayload(credential) {
         return JSON.parse(atob(credential.split(".")[1]));
       }
@@ -242,6 +256,12 @@
         document.getElementById("signinWrapper").classList.replace("visible", "hidden");
         document.getElementById("signedInWrapper").classList.replace("hidden", "visible");
         document.getElementById("signedInAs").textContent = name;
+
+        if (!window.AUTO_CHECK_IN_AUTHORIZED) {
+          feedbackEl.textContent = "Scan the check-in tag to record a visit.";
+          feedbackEl.classList.add("show");
+          return;
+        }
 
         fetch(`/hasPass?email=${encodeURIComponent(email)}&platform=${platform}`)
           .then((res) => res.json())
@@ -333,11 +353,12 @@
 
         const res = await fetch(`/create-pass`, {
           method: "POST",
-          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          headers: checkInHeaders(),
           body: `name=${encodeURIComponent(name)}&email=${encodeURIComponent(email)}&platform=${platform}`,
         });
 
         if (res.ok) {
+          clearCheckInToken();
           const data = await res.json();
           // window.__USER_ID__ = data.userId || window.__USER_ID__;
           createPassSubmit.textContent = "Created";
@@ -383,12 +404,13 @@
 
         const res = await fetch("/record-visit", {
           method: "POST",
-          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+          headers: checkInHeaders(),
           body: `name=${encodeURIComponent(name)}&email=${encodeURIComponent(email)}&platform=${platform}`,
         });
 
         const data = await res.json().catch(() => ({}));
         if (res.ok) {
+          clearCheckInToken();
           recordVisit.textContent = "Recorded!";
   
           // Apple: show update (or push) if applicable

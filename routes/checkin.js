@@ -1,8 +1,9 @@
 const express = require("express");
 const router = express.Router();
 const { addCompanionsOncePerDay } = require("../services/checkins");
+const { requireCheckInToken } = require("../utils/checkinToken");
 
-router.post("/companions", async (req, res) => {
+router.post("/companions", requireCheckInToken, async (req, res) => {
   try {
     const { primaryUserId, count } = req.body;
     await addCompanionsOncePerDay({

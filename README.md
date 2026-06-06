@@ -38,9 +38,12 @@ https://your-domain.example/?checkin=<CHECKIN_AUTO_TOKEN>
 ```
 
 When `CHECKIN_AUTO_TOKEN` is set, visits to `/` without the matching `checkin` or
-`autoToken` query parameter keep the manual buttons available but do not run the
-automatic flow. This prevents an old browser tab or bare homepage visit from
-recording a check-in just because the automatic environment variables are on.
+`autoToken` query parameter do not show the check-in action buttons or run the
+automatic flow. Server-side check-in endpoints also require the token, so a bare
+homepage visit is not enough to create a pass, record a visit, or add companion
+check-ins. The browser page strips the token from the visible URL after the
+authorized page load and clears its in-memory copy after a successful pass
+creation or visit recording.
 
 To try to leave the browser after the wallet link opens, set
 `CLOSE_AFTER_WALLET_REDIRECT=true`. Browsers may block scripted tab closing when
