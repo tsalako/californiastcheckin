@@ -37,6 +37,8 @@ const googleClientId = process.env.GOOGLE_CLIENT_ID || process.env.GCP_PROJECT_I
 const googleAuthClient = new OAuth2Client(googleClientId);
 const identityCookieName = "californiastcheckin.identity";
 const identityMaxAgeSeconds = 60 * 60 * 24 * 366;
+const protectedPageCookieName = "californiastcheckin.protected";
+const protectedPageMaxAgeSeconds = 60 * 60 * 12;
 
 function getCookieValue(req, name) {
   const cookieHeader = req.headers.cookie || "";
@@ -51,13 +53,27 @@ function getIdentitySecret() {
   return process.env.SESSION_SECRET || process.env.JWT_SECRET || process.env.PASS_SECRET || "dev-secret-change-me";
 }
 
-function signIdentityPayload(payload) {
+function signPayload(payload) {
   return crypto.createHmac("sha256", getIdentitySecret()).update(payload).digest("base64url");
+}
+
+function isValidSignature(payload, signature) {
+  const expectedSignature = signPayload(payload);
+  const signatureBuffer = Buffer.from(signature);
+  const expectedBuffer = Buffer.from(expectedSignature);
+  if (signatureBuffer.length !== expectedBuffer.length) return false;
+  return crypto.timingSafeEqual(signatureBuffer, expectedBuffer);
+}
+
+function safeReturnPath(nextPath) {
+  if (typeof nextPath !== "string" || !nextPath.startsWith("/")) return "/dashboard";
+  if (nextPath.startsWith("//")) return "/dashboard";
+  return nextPath;
 }
 
 function serializeIdentity(identity) {
   const payload = Buffer.from(JSON.stringify(identity)).toString("base64url");
-  return `${payload}.${signIdentityPayload(payload)}`;
+  return `${payload}.${signPayload(payload)}`;
 }
 
 function parseIdentityCookie(req) {
@@ -67,11 +83,7 @@ function parseIdentityCookie(req) {
   const [payload, signature] = decodeURIComponent(rawCookie).split(".");
   if (!payload || !signature) return null;
 
-  const expectedSignature = signIdentityPayload(payload);
-  const signatureBuffer = Buffer.from(signature);
-  const expectedBuffer = Buffer.from(expectedSignature);
-  if (signatureBuffer.length !== expectedBuffer.length) return null;
-  if (!crypto.timingSafeEqual(signatureBuffer, expectedBuffer)) return null;
+  if (!isValidSignature(payload, signature)) return null;
 
   const identity = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
   if (!identity.email) return null;
@@ -88,6 +100,92 @@ function setIdentityCookie(req, res, identity) {
     maxAge: identityMaxAgeSeconds * 1000,
     sameSite: "lax",
     secure: req.secure || req.get("x-forwarded-proto") === "https",
+  });
+}
+
+function getProtectedPagePassword() {
+  return process.env.ADMIN_PASSWORD || process.env.PROTECTED_PAGE_PASSWORD || "";
+}
+
+function hashValue(value) {
+  return crypto.createHash("sha256").update(value).digest("base64url");
+}
+
+function verifyPassword(inputPassword) {
+  const expectedPassword = getProtectedPagePassword();
+  if (!expectedPassword) return false;
+
+  const inputHash = Buffer.from(hashValue(inputPassword || ""));
+  const expectedHash = Buffer.from(hashValue(expectedPassword));
+  return crypto.timingSafeEqual(inputHash, expectedHash);
+}
+
+function serializeProtectedPageCookie() {
+  const payload = Buffer.from(JSON.stringify({
+    scope: "protected-pages",
+    passwordHash: hashValue(getProtectedPagePassword()),
+    iat: Date.now(),
+  })).toString("base64url");
+  return `${payload}.${signPayload(payload)}`;
+}
+
+function isProtectedPageAuthenticated(req) {
+  const configuredPassword = getProtectedPagePassword();
+  if (!configuredPassword) return false;
+
+  const rawCookie = getCookieValue(req, protectedPageCookieName);
+  if (!rawCookie) return false;
+
+  const [payload, signature] = decodeURIComponent(rawCookie).split(".");
+  if (!payload || !signature) return false;
+  if (!isValidSignature(payload, signature)) return false;
+
+  try {
+    const session = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+    return (
+      session.scope === "protected-pages" &&
+      session.passwordHash === hashValue(configuredPassword)
+    );
+  } catch (err) {
+    return false;
+  }
+}
+
+function setProtectedPageCookie(req, res) {
+  res.cookie(protectedPageCookieName, serializeProtectedPageCookie(), {
+    httpOnly: true,
+    maxAge: protectedPageMaxAgeSeconds * 1000,
+    sameSite: "lax",
+    secure: req.secure || req.get("x-forwarded-proto") === "https",
+  });
+}
+
+function requireProtectedPagePassword(req, res, next) {
+  const isLoginAttempt = req.method === "POST" && req.body?.protectedPageLogin === "1";
+
+  if (isLoginAttempt && verifyPassword(req.body.password)) {
+    setProtectedPageCookie(req, res);
+    res.redirect(safeReturnPath(req.originalUrl));
+    return;
+  }
+
+  if (isProtectedPageAuthenticated(req)) {
+    next();
+    return;
+  }
+
+  if (!getProtectedPagePassword()) {
+    res.status(503).send("Protected page password is not configured.");
+    return;
+  }
+
+  res.status(req.method === "GET" ? 200 : 401).render("protected-login", {
+    action: req.method === "GET" || isLoginAttempt ? req.originalUrl : req.baseUrl || "/dashboard",
+    error: isLoginAttempt
+      ? "Incorrect password."
+      : req.method === "GET"
+        ? null
+        : "Sign in, then try that action again.",
   });
 }
 
@@ -144,6 +242,9 @@ app.post("/auth/manual", (req, res) => {
   res.json({ ok: true, identity });
 });
 
+app.use("/dashboard", requireProtectedPagePassword);
+app.use("/raffle", requireProtectedPagePassword);
+app.use("/retro", requireProtectedPagePassword);
 app.use(dashboardRoute);
 app.use("/raffle", raffleRoutes);
 app.use("/retro", retroRoutes);

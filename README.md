@@ -49,3 +49,17 @@ To try to leave the browser after the wallet link opens, set
 `CLOSE_AFTER_WALLET_REDIRECT=true`. Browsers may block scripted tab closing when
 the tab was not opened by JavaScript, so this is a best-effort cleanup rather
 than an access-control mechanism.
+
+## Protected admin pages
+
+Set `ADMIN_PASSWORD` to require a shared password before viewing or submitting
+the dashboard, raffle, and retroactive visit pages:
+
+```text
+ADMIN_PASSWORD=choose-a-strong-password
+```
+
+`PROTECTED_PAGE_PASSWORD` is also accepted as a fallback. If neither variable is
+set, `/dashboard`, `/raffle`, and `/retro` return a configuration error instead
+of opening. When the password is required, those URLs show an in-page password
+prompt and continue to the requested page after a successful login.
