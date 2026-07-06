@@ -255,6 +255,7 @@ router.get("/dashboard", async (req, res) => {
       AND v."kind" = 'self'
       WHERE ( ${isProd()} = false OR COALESCE(u."role",'user') <> 'house')
       GROUP BY u."id"
+      HAVING COUNT(v.*) > 0
       ORDER BY visits DESC, name ASC
       LIMIT 100;
     `;
