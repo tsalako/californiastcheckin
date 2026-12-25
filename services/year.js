@@ -9,6 +9,7 @@ const DAY = 24 * HOUR;
 // Check-ins before 5 AM belong to the night before.
 const NIGHT_ENDS_AT_HOUR = 5;
 const MIN_GAP_DAYS = 14;
+const MIN_VISITS_TO_COMPARE = 7; // In one year.
 // The first year this ran, guests also got 2025. That was a one-time extra.
 const BONUS_YEARS = { 2026: [2025] };
 
@@ -106,8 +107,10 @@ async function biggestNightFact(nights) {
   };
 }
 
-// How many of the year's other guests this one visited more than, or null below half.
+// How many of the year's other guests this one visited more than. Null below half, or with
+// few visits, where a high percentage only shows how rarely most guests come back.
 async function getPercentBeaten(userId, year, visits) {
+  if (visits < MIN_VISITS_TO_COMPARE) return null;
   const [row] = await prisma.$queryRaw`
     SELECT COUNT(*)::int AS guests, (COUNT(*) FILTER (WHERE visits < ${visits}))::int AS beaten
     FROM (
