@@ -4,7 +4,7 @@ const { isProd } = require("../utils/env");
 const { getLevelDetails, getNextLevel } = require("../utils/levelConfig");
 const { getOrCreateUserByEmail } = require("./users");
 const { visitsCount, alreadyCheckedInToday, recordVisit } = require("./checkins");
-const { getYearInReview } = require("./year");
+const { getYearsInReview } = require("./year");
 
 const TIME_ZONE = "America/Los_Angeles";
 const TOP_LEVEL_CARD_SIZE = 10;
@@ -48,7 +48,7 @@ function formatLastVisit(visit, now) {
 // `newVisit` is the visit recorded by this check-in, if any; "last visit" is the one before it.
 async function buildCard(user, status, newVisit = null) {
   const now = newVisit ? newVisit.occurredAt : new Date();
-  const [visits, lastVisit, year] = await Promise.all([
+  const [visits, lastVisit, years] = await Promise.all([
     visitsCount(user.id),
     prisma.visit.findFirst({
       where: { userId: user.id, ...(newVisit && { id: { not: newVisit.id } }) },
@@ -56,9 +56,9 @@ async function buildCard(user, status, newVisit = null) {
       select: { occurredAt: true, kind: true },
     }),
     // An extra: if it fails, the guest should still see their card.
-    getYearInReview(user.id, now).catch((err) => {
-      console.error("Failed to load the year in review:", err);
-      return null;
+    getYearsInReview(user.id, now).catch((err) => {
+      console.error("Failed to load the years in review:", err);
+      return [];
     }),
   ]);
   if (!visits) return null;
@@ -77,7 +77,7 @@ async function buildCard(user, status, newVisit = null) {
       foreground: level.foregroundColor,
     },
     punches: getPunches(visits),
-    year,
+    years,
   };
 }
 

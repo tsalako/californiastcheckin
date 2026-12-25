@@ -112,22 +112,23 @@
     return element("li", cloud, name);
   }
 
-  function drawYear(year) {
-    byId("cardYear").hidden = !year;
-    if (!year) return;
-    byId("yearTitle").textContent = `Your ${year.year}`;
-    byId("yearVisits").textContent =
+  function yearSection(year) {
+    const section = byId("yearTemplate").content.firstElementChild.cloneNode(true);
+    const find = (name) => section.querySelector(`.${name}`);
+    find("year-title").textContent = `Your ${year.year}`;
+    find("year-visits").textContent =
       year.visits === 1 ? "You came by once" : `You came by ${year.visits} times`;
-    byId("yearRank").hidden = !year.percentBeaten;
-    byId("yearRank").textContent =
+    find("year-rank").hidden = !year.percentBeaten;
+    find("year-rank").textContent =
       year.percentBeaten === 100
         ? "That’s more than any other guest."
         : `That’s more than ${year.percentBeaten}% of guests.`;
     const names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-    byId("yearMonths").replaceChildren(...year.months.map((visits, i) => monthCloud(visits, names[i])));
-    byId("yearFacts").replaceChildren(
+    find("year-months").replaceChildren(...year.months.map((visits, i) => monthCloud(visits, names[i])));
+    find("year-facts").replaceChildren(
       ...year.facts.map(({ label, value }) => element("div", element("dt", label), element("dd", value)))
     );
+    return section;
   }
 
   window.showCheckInCard = (card) => {
@@ -139,7 +140,7 @@
     byId("cardLastVisit").textContent = card.lastVisit || "This is your first";
     byId("cardProgress").textContent = progressText(card);
     drawPunches(card);
-    drawYear(card.year);
+    byId("cardYears").replaceChildren(...(card.years || []).map(yearSection));
 
     byId("card").style.backgroundColor = card.level.background;
     byId("card").style.color = card.level.foreground;

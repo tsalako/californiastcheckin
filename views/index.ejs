@@ -106,18 +106,21 @@
           <p id="cardProgress" class="card-progress"></p>
         </div>
 
-        <details id="cardYear" class="card-year" hidden>
-          <summary>
-            <span id="yearTitle"></span>
-            <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 6l6 6 6-6" /></svg>
-          </summary>
-          <div class="card-year-body">
-            <p id="yearVisits" class="year-visits"></p>
-            <p id="yearRank"></p>
-            <ul id="yearMonths" class="year-months"></ul>
-            <dl id="yearFacts" class="year-facts"></dl>
-          </div>
-        </details>
+        <div id="cardYears"></div>
+        <template id="yearTemplate">
+          <details class="card-year">
+            <summary>
+              <span class="year-title"></span>
+              <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 6l6 6 6-6" /></svg>
+            </summary>
+            <div class="card-year-body">
+              <p class="year-visits"></p>
+              <p class="year-rank"></p>
+              <ul class="year-months"></ul>
+              <dl class="year-facts"></dl>
+            </div>
+          </details>
+        </template>
       </section>
     </main>
 

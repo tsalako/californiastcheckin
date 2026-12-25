@@ -9,6 +9,8 @@ const DAY = 24 * HOUR;
 // Check-ins before 5 AM belong to the night before.
 const NIGHT_ENDS_AT_HOUR = 5;
 const MIN_GAP_DAYS = 14;
+// The first year this ran, guests also got 2025. That was a one-time extra.
+const BONUS_YEARS = { 2026: [2025] };
 
 // December shows the current year so far; January and February show the finished one.
 function getYearToShow(now) {
@@ -119,18 +121,8 @@ async function getPercentBeaten(userId, year, visits) {
   return percent >= 50 ? percent : null;
 }
 
-async function getYearInReview(userId, now = new Date()) {
-  const year = getYearToShow(now);
-  if (!year) return null;
-
-  const rows = await prisma.visit.findMany({
-    where: { userId },
-    orderBy: { occurredAt: "asc" },
-    select: { occurredAt: true },
-  });
-  if (rows.length < 2) return null; // Nothing to look back on at a first visit.
-
-  const all = rows.map((row) => getVisitDays(row.occurredAt));
+// `all` is every visit the guest has made, oldest first. Null if none were in `year`.
+async function getYearInReview(userId, year, all) {
   const visits = all.filter(({ date }) => date.startsWith(`${year}-`));
   if (!visits.length) return null;
 
@@ -163,4 +155,23 @@ async function getYearInReview(userId, now = new Date()) {
   };
 }
 
-module.exports = { getYearInReview, getYearToShow };
+// Newest year first, leaving out years without visits.
+async function getYearsInReview(userId, now = new Date()) {
+  const latest = getYearToShow(now);
+  if (!latest) return [];
+
+  const rows = await prisma.visit.findMany({
+    where: { userId },
+    orderBy: { occurredAt: "asc" },
+    select: { occurredAt: true },
+  });
+  if (rows.length < 2) return []; // Nothing to look back on at a first visit.
+
+  const all = rows.map((row) => getVisitDays(row.occurredAt));
+  const years = await Promise.all(
+    [latest, ...(BONUS_YEARS[latest] || [])].map((year) => getYearInReview(userId, year, all))
+  );
+  return years.filter(Boolean);
+}
+
+module.exports = { getYearsInReview, getYearToShow };
