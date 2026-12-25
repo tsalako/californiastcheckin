@@ -145,6 +145,13 @@
           }));
           viewerPick.addEventListener('click', () => { toggle(viewing); viewer.close(); });
           document.getElementById('viewer-close').addEventListener('click', () => viewer.close());
+          // Tapping outside the photo closes it too.
+          viewer.addEventListener('click', (event) => {
+            const box = viewer.getBoundingClientRect();
+            const inside = event.clientX >= box.left && event.clientX <= box.right
+              && event.clientY >= box.top && event.clientY <= box.bottom;
+            if (event.target === viewer && !inside) viewer.close();
+          });
           render();
         })();
       </script>
