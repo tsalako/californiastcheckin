@@ -85,6 +85,40 @@
     return `You’re checked in, ${firstName}`;
   }
 
+  function element(tag, ...children) {
+    const node = document.createElement(tag);
+    node.append(...children);
+    return node;
+  }
+
+  function monthCloud(visits, name) {
+    const cloud = svg(
+      "svg",
+      { viewBox: "0 2 104 66", role: "img", "aria-label": `${visits} ${visits === 1 ? "visit" : "visits"} in` },
+      svg("path", { d: CLOUD, class: visits ? "month-visited" : "punch-open", fill: "none" })
+    );
+    if (visits) cloud.append(svg("text", { x: 50, y: 52 }, String(visits)));
+    return element("li", cloud, name);
+  }
+
+  function drawYear(year) {
+    byId("cardYear").hidden = !year;
+    if (!year) return;
+    byId("yearTitle").textContent = `Your ${year.year}`;
+    byId("yearVisits").textContent =
+      year.visits === 1 ? "You came by once" : `You came by ${year.visits} times`;
+    byId("yearRank").hidden = !year.percentBeaten;
+    byId("yearRank").textContent =
+      year.percentBeaten === 100
+        ? "That’s more than any other guest."
+        : `That’s more than ${year.percentBeaten}% of guests.`;
+    const names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    byId("yearMonths").replaceChildren(...year.months.map((visits, i) => monthCloud(visits, names[i])));
+    byId("yearFacts").replaceChildren(
+      ...year.facts.map(({ label, value }) => element("div", element("dt", label), element("dd", value)))
+    );
+  }
+
   window.showCheckInCard = (card) => {
     byId("cardTitle").textContent = titleText(card, card.name.split(" ")[0]);
     byId("cardSubtitle").textContent = card.alreadyCheckedIn
@@ -96,6 +130,7 @@
     byId("cardLastVisit").textContent = card.lastVisit || "This is your first";
     byId("cardProgress").textContent = progressText(card);
     drawPunches(card);
+    drawYear(card.year);
 
     byId("card").style.backgroundColor = card.level.background;
     byId("card").style.color = card.level.foreground;

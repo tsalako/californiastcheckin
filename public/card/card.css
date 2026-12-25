@@ -72,6 +72,32 @@ body {
 .punch-open { stroke: currentColor; stroke-width: 2.5; stroke-opacity: 0.6; stroke-dasharray: 6 5; }
 .punch-goal { stroke: currentColor; stroke-width: 5; }
 
+.card-year { border-top: 1px solid rgba(255, 255, 255, 0.28); }
+.card-year summary {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 15px 18px; font-size: 17px; font-weight: 600; cursor: pointer; list-style: none;
+}
+.card-year summary::-webkit-details-marker { display: none; }
+.card-year summary:focus-visible { outline-offset: -4px; }
+.card-year summary svg { width: 18px; }
+.card-year summary path { fill: none; stroke: currentColor; stroke-width: 2.5; }
+.card-year[open] summary svg { transform: rotate(180deg); }
+.card-year-body { padding: 2px 18px 20px; }
+.card-year-body p { margin: 0; font-size: 16px; line-height: 1.4; }
+.card-year-body p.year-visits { font-size: 20px; font-weight: 600; margin-bottom: 4px; }
+.year-months {
+  display: grid; grid-template-columns: repeat(6, 1fr); gap: 12px 6px;
+  margin: 18px 0 0; padding: 0; list-style: none; text-align: center; font-size: 13px;
+}
+.year-months svg { display: block; width: 100%; overflow: visible; }
+.year-months text { font-size: 30px; font-weight: 700; text-anchor: middle; fill: #1e1e1e; }
+.month-visited { fill: #f5f7fa; }
+.year-facts { margin: 14px 0 0; }
+.year-facts div { padding: 11px 0; }
+.year-facts div + div { border-top: 1px solid rgba(255, 255, 255, 0.2); }
+.year-facts dt { font-size: 14px; opacity: 0.85; }
+.year-facts dd { margin: 2px 0 0; font-size: 17px; font-weight: 500; line-height: 1.35; }
+
 @media (prefers-reduced-motion: no-preference) {
   .card { transition: background-color 0.5s, color 0.5s; }
   .card-body { animation: appear 0.4s; }

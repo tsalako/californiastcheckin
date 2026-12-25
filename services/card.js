@@ -4,6 +4,7 @@ const { isProd } = require("../utils/env");
 const { getLevelDetails, getNextLevel } = require("../utils/levelConfig");
 const { getOrCreateUserByEmail } = require("./users");
 const { visitsCount, alreadyCheckedInToday, recordVisit } = require("./checkins");
+const { getYearInReview } = require("./year");
 
 const TIME_ZONE = "America/Los_Angeles";
 const TOP_LEVEL_CARD_SIZE = 10;
@@ -52,12 +53,17 @@ async function checkIn(email, name) {
   const now = visit ? visit.occurredAt : new Date();
 
   // "Last visit" is the one before this check-in.
-  const [visits, lastVisit] = await Promise.all([
+  const [visits, lastVisit, year] = await Promise.all([
     visitsCount(user.id),
     prisma.visit.findFirst({
       where: { userId: user.id, ...(visit && { id: { not: visit.id } }) },
       orderBy: { occurredAt: "desc" },
       select: { occurredAt: true, kind: true },
+    }),
+    // An extra: if it fails, the guest should still be checked in and see their card.
+    getYearInReview(user.id, now).catch((err) => {
+      console.error("Failed to load the year in review:", err);
+      return null;
     }),
   ]);
   const level = getLevelDetails(visits);
@@ -75,6 +81,7 @@ async function checkIn(email, name) {
       foreground: level.foregroundColor,
     },
     punches: getPunches(visits),
+    year,
   };
 }
 
