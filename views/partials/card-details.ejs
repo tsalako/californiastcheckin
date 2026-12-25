@@ -1,0 +1,38 @@
+<%# The filled-in card. public/card/card.js looks these elements up by id and class. %>
+<div id="cardDetails" class="card-body" hidden>
+  <div id="cardName" class="card-name"></div>
+  <dl class="card-facts">
+    <div>
+      <dt>Visits</dt>
+      <dd id="cardVisits" class="card-visits"></dd>
+    </div>
+    <div class="card-side">
+      <div>
+        <dt>Level</dt>
+        <dd id="cardLevel"></dd>
+      </div>
+      <div>
+        <dt>Last visit</dt>
+        <dd id="cardLastVisit"></dd>
+      </div>
+    </div>
+  </dl>
+  <div id="cardPunches" class="card-punches" role="img"></div>
+  <p id="cardProgress" class="card-progress"></p>
+</div>
+
+<div id="cardYears"></div>
+<template id="yearTemplate">
+  <details class="card-year">
+    <summary>
+      <span class="year-title"></span>
+      <svg viewBox="0 0 18 18" aria-hidden="true"><path d="M3 6l6 6 6-6" /></svg>
+    </summary>
+    <div class="card-year-body">
+      <p class="year-visits"></p>
+      <p class="year-rank"></p>
+      <ul class="year-months"></ul>
+      <dl class="year-facts"></dl>
+    </div>
+  </details>
+</template>

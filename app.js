@@ -16,6 +16,7 @@ const { checkIn, getCard } = require("./services/card");
 const dashboardRoute = require("./routes/dashboard");
 const raffleRoutes = require("./routes/raffle");
 const retroRoutes = require("./routes/retro");
+const cardsRoutes = require("./routes/cards");
 const checkinRoutes = require("./routes/checkin");
 const printsRoutes = require("./routes/prints");
 const {
@@ -267,9 +268,11 @@ app.post("/auth/manual", (req, res) => {
 app.use("/dashboard", requireProtectedPagePassword);
 app.use("/raffle", requireProtectedPagePassword);
 app.use("/retro", requireProtectedPagePassword);
+app.use("/cards", requireProtectedPagePassword);
 app.use(dashboardRoute);
 app.use("/raffle", raffleRoutes);
 app.use("/retro", retroRoutes);
+app.use("/cards", cardsRoutes);
 app.use("/checkin", checkinRoutes);
 app.use("/prints", printsRoutes);
 

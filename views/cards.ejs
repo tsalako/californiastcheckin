@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Guest cards</title>
+    <link rel="stylesheet" href="/card/card.css" />
+    <style>
+      body { display: block; color: #1e1e1e; }
+      .page { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+      .page h1 { font-size: 24px; margin: 0; }
+      .list-count { margin: 4px 0 16px; color: #4b5563; }
+      .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+      .controls input, .controls select {
+        font: inherit; font-size: 16px; padding: 10px 12px; border: 1px solid #9ca3af;
+        border-radius: 8px; background: #fff; color: inherit; min-width: 0;
+      }
+      .controls input { flex: 1 1 180px; }
+      .guests { list-style: none; margin: 0; padding: 0; background: #fff; border: 1px solid #d1d5db; border-radius: 12px; overflow: hidden; }
+      .guests li + li { border-top: 1px solid #e5e7eb; }
+      .guest {
+        display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border: 0;
+        background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+      }
+      .guest:hover { background: #f3f4f6; }
+      .guest[aria-current] { background: #dbeafe; }
+      .guest-visits {
+        flex: none; min-width: 44px; padding: 8px 6px; border-radius: 8px;
+        font-weight: 700; text-align: center;
+      }
+      .guest-text { min-width: 0; }
+      .guest-name { font-weight: 600; overflow-wrap: anywhere; }
+      .guest-detail { font-size: 14px; color: #4b5563; overflow-wrap: anywhere; }
+      .viewer-nav { display: flex; gap: 8px; }
+      .viewer-nav button {
+        font: inherit; padding: 9px 14px; border: 1px solid #9ca3af; border-radius: 8px;
+        background: #fff; color: inherit; cursor: pointer;
+      }
+      .viewer-nav button:disabled { opacity: 0.45; cursor: default; }
+      .viewer-nav #back { margin-right: auto; }
+      .viewer-message { padding: 40px 16px; text-align: center; color: #4b5563; }
+      .page :focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+      .guest:focus-visible { outline-offset: -3px; }
+      .viewer .card-view { margin: 0 auto; }
+
+      /* On phones, an open card takes the place of the list. */
+      @media (max-width: 759px) {
+        .page:not(.has-card) .viewer, .page.has-card .list { display: none; }
+        .viewer .card-view { padding: 20px 0; }
+      }
+      @media (min-width: 760px) {
+        .page { display: grid; grid-template-columns: 1fr 400px; gap: 32px; align-items: start; }
+        .viewer { position: sticky; top: 24px; max-height: calc(100vh - 48px); overflow-y: auto; }
+        .viewer-nav { justify-content: center; }
+        .viewer-nav #back { display: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="page" class="page">
+      <section class="list" aria-label="Guests">
+        <h1>Guest cards</h1>
+        <p id="listCount" class="list-count" role="status"></p>
+        <div class="controls">
+          <input id="search" type="search" placeholder="Search name, email or level" aria-label="Search name, email or level" autocomplete="off" />
+          <select id="sort" aria-label="Sort by">
+            <option value="visits">Most visits</option>
+            <option value="recent">Latest visit</option>
+            <option value="name">Name</option>
+          </select>
+        </div>
+        <ul id="guests" class="guests"></ul>
+      </section>
+
+      <section class="viewer" aria-label="Selected card">
+        <div id="viewerNav" class="viewer-nav" hidden>
+          <button type="button" id="back">All guests</button>
+          <button type="button" id="previous">Previous</button>
+          <button type="button" id="next">Next</button>
+        </div>
+        <p id="viewerMessage" class="viewer-message">Pick a guest to see their card.</p>
+        <div id="cardView" class="card-view" hidden>
+          <div class="card-status">
+            <h1 id="cardTitle" tabindex="-1"></h1>
+            <p id="cardSubtitle"></p>
+          </div>
+          <div id="card" class="card">
+            <div class="card-brand"><img src="/card/logo.png" alt="" />California St Dreaming</div>
+            <img class="card-photo" src="/card/photo.png" alt="" />
+            <div id="cardPanels" hidden></div>
+            <%- include('partials/card-details') %>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <%# Names come from public sign-ups, so escape "<" to keep them from closing this tag. %>
+    <script type="application/json" id="guestData"><%- JSON.stringify(guests).replace(/</g, "\\u003c") %></script>
+    <script src="/card/card.js"></script>
+    <script>
+      const byId = (id) => document.getElementById(id);
+      // Ignore case and accents, so "jose" finds "José".
+      const normalize = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+      const guests = JSON.parse(byId("guestData").textContent).map((guest) => ({
+        ...guest,
+        haystack: normalize(`${guest.name} ${guest.email} ${guest.level}`),
+      }));
+      const sorts = {
+        visits: (a, b) => b.visits - a.visits || b.lastVisitAt - a.lastVisitAt,
+        recent: (a, b) => b.lastVisitAt - a.lastVisitAt,
+        name: (a, b) => a.name.localeCompare(b.name),
+      };
+      let shown = [];
+      let listScroll = 0;
+
+      // The open guest lives in the address, so the browser's back button works.
+      const openId = () => location.hash.slice(1);
+      const open = (id) => {
+        if (!openId()) listScroll = window.scrollY;
+        location.hash = id;
+      };
+
+      function textElement(className, text) {
+        const element = document.createElement("div");
+        element.className = className;
+        element.textContent = text;
+        return element;
+      }
+
+      function guestRow(guest) {
+        const visits = textElement("guest-visits", guest.visits);
+        visits.style.background = guest.levelBackground;
+        visits.style.color = guest.levelForeground;
+        const text = textElement("guest-text", "");
+        text.append(
+          textElement("guest-name", guest.name + (guest.isHouse ? " (house)" : "")),
+          textElement("guest-detail", `${guest.level}, last visit ${guest.lastVisit}`),
+          textElement("guest-detail", guest.email)
+        );
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "guest";
+        button.dataset.id = guest.id;
+        button.append(visits, text);
+        button.addEventListener("click", () => open(guest.id));
+        const item = document.createElement("li");
+        item.append(button);
+        return item;
+      }
+
+      function updateSelection() {
+        const index = shown.findIndex((guest) => guest.id === openId());
+        for (const button of byId("guests").querySelectorAll("button")) {
+          button.toggleAttribute("aria-current", button.dataset.id === openId());
+        }
+        byId("previous").disabled = index <= 0;
+        byId("next").disabled = index === -1 || index === shown.length - 1;
+      }
+
+      function showList() {
+        const words = normalize(byId("search").value).split(/\s+/).filter(Boolean);
+        shown = guests
+          .filter((guest) => words.every((word) => guest.haystack.includes(word)))
+          .sort(sorts[byId("sort").value]);
+        byId("guests").replaceChildren(...shown.map(guestRow));
+        byId("guests").hidden = !shown.length;
+        const total = `${guests.length} ${guests.length === 1 ? "guest" : "guests"}`;
+        byId("listCount").textContent = words.length ? `${shown.length} of ${total}` : total;
+        updateSelection();
+      }
+
+      function step(offset) {
+        const index = shown.findIndex((guest) => guest.id === openId());
+        const guest = shown[index + offset];
+        if (guest) location.replace(`#${guest.id}`);
+      }
+
+      function showMessage(text) {
+        byId("cardView").hidden = true;
+        byId("viewerMessage").hidden = false;
+        byId("viewerMessage").textContent = text;
+      }
+
+      async function showOpenCard() {
+        const id = openId();
+        byId("page").classList.toggle("has-card", Boolean(id));
+        byId("viewerNav").hidden = !id;
+        updateSelection();
+        if (!id) {
+          showMessage("Pick a guest to see their card.");
+          window.scrollTo(0, listScroll);
+          return;
+        }
+        let card = null;
+        try {
+          const res = await fetch(`/cards/${encodeURIComponent(id)}`);
+          // The password prompt comes back as a page when the admin session has ended.
+          if (!res.headers.get("content-type")?.includes("json")) return location.reload();
+          if (res.ok) card = await res.json();
+        } catch (err) {
+          console.warn("Could not load the card.", err);
+        }
+        if (id !== openId()) return; // Another guest was opened in the meantime.
+        if (!card) return showMessage("Couldn’t load this card. Please try again.");
+
+        const focused = document.activeElement;
+        const scroll = window.scrollY;
+        byId("viewerMessage").hidden = true;
+        byId("cardView").hidden = false;
+        window.showCheckInCard(card);
+        // Keep the reader's place when stepping through cards or using the list beside it.
+        if (focused?.getClientRects().length && focused !== document.body) {
+          focused.focus({ preventScroll: true });
+        }
+        if (byId("guests").getClientRects().length) window.scrollTo(0, scroll);
+      }
+
+      byId("search").addEventListener("input", showList);
+      byId("sort").addEventListener("change", showList);
+      byId("previous").addEventListener("click", () => step(-1));
+      byId("next").addEventListener("click", () => step(1));
+      byId("back").addEventListener("click", () => {
+        history.replaceState(null, "", location.pathname);
+        showOpenCard();
+      });
+      window.addEventListener("hashchange", showOpenCard);
+
+      showList();
+      showOpenCard();
+    </script>
+  </body>
+</html>

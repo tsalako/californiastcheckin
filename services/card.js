@@ -96,4 +96,44 @@ async function getCard(email) {
   return user && buildCard(user, "viewing");
 }
 
-module.exports = { checkIn, getCard, getPunches };
+// Any guest's card, for the admin page.
+async function getCardByUserId(id) {
+  const user = await prisma.user.findUnique({ where: { id } });
+  return user && buildCard(user, "viewing");
+}
+
+// Everyone who has a card, most visits first.
+async function listCards() {
+  const [users, totals] = await Promise.all([
+    prisma.user.findMany({ select: { id: true, name: true, email: true, role: true } }),
+    prisma.visit.groupBy({
+      by: ["userId"],
+      where: { userId: { not: null } },
+      _count: { _all: true },
+      _max: { occurredAt: true },
+    }),
+  ]);
+  const usersById = new Map(users.map((user) => [user.id, user]));
+  const now = new Date();
+
+  return totals
+    .map(({ userId, _count, _max }) => {
+      const { name, email, role } = usersById.get(userId);
+      const level = getLevelDetails(_count._all);
+      return {
+        id: userId,
+        name: name || email,
+        email,
+        isHouse: role === "house",
+        visits: _count._all,
+        level: level.name,
+        levelBackground: level.backgroundColor,
+        levelForeground: level.foregroundColor,
+        lastVisit: formatLastVisit({ occurredAt: _max.occurredAt }, now),
+        lastVisitAt: _max.occurredAt.getTime(),
+      };
+    })
+    .sort((a, b) => b.visits - a.visits || b.lastVisitAt - a.lastVisitAt);
+}
+
+module.exports = { checkIn, getCard, getCardByUserId, getPunches, listCards };
