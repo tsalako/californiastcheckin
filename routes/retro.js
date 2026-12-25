@@ -7,14 +7,23 @@ const {
   addRetroVisitForUser,
 } = require("../services/checkins");
 
+// The people list only powers the search box, so if it can't be loaded the form
+// still renders and an email can be typed by hand.
+async function renderRetro(res, locals = {}) {
+  let users = [];
+  try {
+    users = await prisma.user.findMany({
+      select: { name: true, email: true },
+      orderBy: { name: "asc" },
+    });
+  } catch (e) {
+    console.error("Failed to load people for retro search:", e);
+  }
+  res.render("retro", { users, ...locals });
+}
+
 // GET form
-router.get("/", async (req, res) => {
-  const users = await prisma.user.findMany({
-    select: { id: true, name: true, email: true },
-    orderBy: { name: "asc" },
-  });
-  res.render("retro", { users });
-});
+router.get("/", (req, res) => renderRetro(res));
 
 // POST handler
 router.post("/", async (req, res) => {
@@ -29,17 +38,17 @@ router.post("/", async (req, res) => {
         await addRetroAnonymousVisit({ occurredAt, note });
       }
     } else {
-      res.render("retro", {
+      await renderRetro(res, {
         message: "Failed to add. Check form values.",
         type: "error",
       });
       return;
     }
 
-    res.render("retro", { message: "Added successfully.", type: "success" });
+    await renderRetro(res, { message: "Added successfully.", type: "success" });
   } catch (e) {
     console.error(e);
-    res.render("retro", { message: "Failed to add.", type: "error" });
+    await renderRetro(res, { message: "Failed to add.", type: "error" });
   }
 });
 

@@ -19,20 +19,30 @@
     <div>
       <label class="font-medium block">Mode</label>
       <select name="mode" id="modeSelect" class="border p-2 rounded w-full">
-        <option value="user">Specific user (by email)</option>
+        <option value="user">Specific user </option>
         <option value="anonymous">Anonymous (count only)</option>
       </select>
     </div>
 
-    <div>
-      <label class="font-medium block">User Email (optional)</label>
-      <input type="email" name="email" class="border p-2 rounded w-full" placeholder="user@example.com">
-      <p class="text-xs text-gray-500 mt-1">If the email isn’t found, we won’t create a user; we’ll record anonymously.</p>
+    <div id="personFields" class="space-y-4">
+    <div class="relative">
+      <label for="personSearch" class="font-medium block">Find a person</label>
+      <input type="text" id="personSearch" class="border p-2 rounded w-full" placeholder="Type a name or email"
+        autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="personResults">
+      <ul id="personResults" role="listbox" class="hidden absolute z-10 left-0 right-0 mt-1 bg-white border rounded shadow-lg max-h-72 overflow-y-auto"></ul>
+      <p class="text-xs text-gray-500 mt-1">Pick someone to fill in their email and name. For someone new, enter their details below.</p>
     </div>
 
     <div>
-      <label class="font-medium block">Name (if creating new user or overwriting name)</label>
-      <input type="name" name="name" class="border p-2 rounded w-full" placeholder="Carmine Samuels">
+      <label for="emailField" class="font-medium block">User Email</label>
+      <input type="email" name="email" id="emailField" class="border p-2 rounded w-full" placeholder="user@example.com">
+      <p class="text-xs text-gray-500 mt-1">If the email isn’t found, a new user will be created.</p>
+    </div>
+
+    <div>
+      <label for="nameField" class="font-medium block">Name (if creating new user or overwriting name)</label>
+      <input type="text" name="name" id="nameField" class="border p-2 rounded w-full" placeholder="Carmine Samuels">
+    </div>
     </div>
 
     <div class="grid grid-cols-2 gap-4">
@@ -54,12 +64,21 @@
     <button class="bg-black text-white px-4 py-2 rounded">Add</button>
   </form>
 
+  <%# Names come from public sign-ups, so escape "<" to keep them from closing this tag. %>
+  <script type="application/json" id="peopleData"><%- JSON.stringify(users).replace(/</g, '\\u003c') %></script>
   <script>
   const modeSelect = document.getElementById('modeSelect');
   const countField = document.getElementById('countField');
+  const personFields = document.getElementById('personFields');
+  const personSearch = document.getElementById('personSearch');
+  const personResults = document.getElementById('personResults');
+  const emailField = document.getElementById('emailField');
+  const nameField = document.getElementById('nameField');
 
   function toggleCountField() {
     const mode = modeSelect.value;
+    personFields.classList.toggle('hidden', mode !== 'user');
+    emailField.required = mode === 'user';
     if (mode === 'user') {
       countField.disabled = true;
       countField.value = 1;
@@ -73,6 +92,113 @@
   modeSelect.addEventListener('change', toggleCountField);
   // initialize on page load
   toggleCountField();
+
+  // --- Person search ---
+  const MAX_RESULTS = 20;
+  // Ignore case and accents, so "jose" finds "José".
+  const normalize = (s) => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const people = JSON.parse(document.getElementById('peopleData').textContent)
+    .map((p) => ({ ...p, haystack: normalize(`${p.name || ''} ${p.email}`) }));
+  let matches = [];
+  let activeIndex = -1;
+  let selected = null;
+
+  function closeResults() {
+    personResults.classList.add('hidden');
+    personSearch.setAttribute('aria-expanded', 'false');
+    personSearch.removeAttribute('aria-activedescendant');
+    matches = [];
+    activeIndex = -1;
+  }
+
+  function setActive(index) {
+    activeIndex = index;
+    [...personResults.querySelectorAll('[role=option]')].forEach((li, i) => {
+      li.classList.toggle('bg-gray-100', i === index);
+      li.setAttribute('aria-selected', String(i === index));
+      if (i === index) li.scrollIntoView({ block: 'nearest' });
+    });
+    personSearch.setAttribute('aria-activedescendant', `person-${index}`);
+  }
+
+  function addMessage(text) {
+    const li = document.createElement('li');
+    li.className = 'px-3 py-2 text-sm text-gray-500';
+    li.textContent = text;
+    personResults.appendChild(li);
+  }
+
+  function showResults() {
+    const words = normalize(personSearch.value).split(/\s+/).filter(Boolean);
+    if (!words.length) return closeResults();
+
+    const found = people.filter((p) => words.every((w) => p.haystack.includes(w)));
+    matches = found.slice(0, MAX_RESULTS);
+    personResults.replaceChildren();
+    matches.forEach((person, i) => {
+      const li = document.createElement('li');
+      li.id = `person-${i}`;
+      li.setAttribute('role', 'option');
+      li.className = 'px-3 py-2 cursor-pointer';
+      const name = document.createElement('div');
+      name.textContent = person.name || '(no name)';
+      const email = document.createElement('div');
+      email.className = 'text-xs text-gray-500';
+      email.textContent = person.email;
+      li.append(name, email);
+      // Keep focus in the search box so blur doesn't close the list before the click.
+      li.addEventListener('mousedown', (e) => e.preventDefault());
+      li.addEventListener('mousemove', () => { if (activeIndex !== i) setActive(i); });
+      li.addEventListener('click', () => choose(person));
+      personResults.appendChild(li);
+    });
+    if (!matches.length) addMessage('No one found. Enter their email below to add them.');
+    if (found.length > matches.length) addMessage(`${found.length - matches.length} more. Keep typing to narrow it down.`);
+
+    personResults.classList.remove('hidden');
+    personSearch.setAttribute('aria-expanded', 'true');
+    if (matches.length) setActive(0);
+  }
+
+  function choose(person) {
+    selected = person;
+    personSearch.value = person.name || person.email;
+    emailField.value = person.email;
+    nameField.value = person.name || '';
+    closeResults();
+  }
+
+  personSearch.addEventListener('input', () => {
+    // Searching again drops the previous pick, so a visit can't go to the wrong person.
+    if (selected) {
+      selected = null;
+      emailField.value = '';
+      nameField.value = '';
+    }
+    showResults();
+  });
+  personSearch.addEventListener('focus', () => { if (!selected) showResults(); });
+  personSearch.addEventListener('blur', closeResults);
+  personSearch.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault(); // never submit the form from the search box
+      if (matches[activeIndex]) choose(matches[activeIndex]);
+    } else if (e.key === 'Escape') {
+      closeResults();
+    } else if (matches.length && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+      e.preventDefault();
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      setActive((activeIndex + step + matches.length) % matches.length);
+    }
+  });
+
+  // Submitting a name overwrites that user's name, so don't carry a picked name over to a different email.
+  emailField.addEventListener('input', () => {
+    if (!selected) return;
+    if (nameField.value === (selected.name || '')) nameField.value = '';
+    personSearch.value = '';
+    selected = null;
+  });
 </script>
 </body>
 </html>
