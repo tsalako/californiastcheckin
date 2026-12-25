@@ -123,6 +123,7 @@ model RaffleWinner {
   userId    String?
   name      String
   drawOrder Int
+  skippedAt DateTime?
   createdAt DateTime @default(now())
 
   @@index([raffleId])

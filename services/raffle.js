@@ -1,57 +1,74 @@
 const { prisma } = require("../utils/db");
 const { isProd } = require("../utils/env");
 
-function getQuarterBoundsAgo(quartersAgo = 1, now = new Date()) {
-  const tz = "America/Los_Angeles";
+// Quarters are counted as year * 4 + (0..3), so consecutive quarters differ by 1.
+function quarterLabel(index) {
+  return `${Math.floor(index / 4)}Q${(index % 4) + 1}`;
+}
 
-  // PST calendar parts
-  const y = +new Intl.DateTimeFormat("en-CA", {
-    timeZone: tz,
+function parseQuarter(label) {
+  const match = /^(\d{4})Q([1-4])$/.exec(label || "");
+  return match ? Number(match[1]) * 4 + Number(match[2]) - 1 : null;
+}
+
+function getCurrentQuarter(now = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Los_Angeles",
     year: "numeric",
-  }).format(now);
-  const m = +new Intl.DateTimeFormat("en-CA", {
-    timeZone: tz,
     month: "2-digit",
-  }).format(now);
-  // Helpers to build YYYY-MM-DD
-  const pad = (n) => String(n).padStart(2, "0");
-  const ymd = (Y, M, D) => `${String(Y).padStart(4, "0")}-${pad(M)}-${pad(D)}`;
+  }).formatToParts(now);
+  const get = (type) => Number(parts.find((p) => p.type === type).value);
+  return get("year") * 4 + Math.floor((get("month") - 1) / 3);
+}
 
-  const currentQuarterIndex = y * 4 + Math.floor((m - 1) / 3);
-  const targetQuarterIndex = currentQuarterIndex - quartersAgo;
-  const quarterYear = Math.floor(targetQuarterIndex / 4);
-  const zeroBasedQuarter = ((targetQuarterIndex % 4) + 4) % 4;
-  const startMonth = zeroBasedQuarter * 3 + 1;
-  const endMonth = startMonth + 2;
-  const endDay = new Date(quarterYear, endMonth, 0).getDate();
-  const quarterNum = zeroBasedQuarter + 1;
-
+// Raffle dates hold Pacific wall-clock time written as if it were UTC, which is what
+// buildParticipants compares against.
+function getQuarterRange(startQuarter, endQuarter) {
+  const startOf = (q) => new Date(Date.UTC(Math.floor(q / 4), (q % 4) * 3, 1));
+  const startLabel = quarterLabel(startQuarter);
+  const endLabel = quarterLabel(endQuarter);
+  let name = startLabel;
+  if (startQuarter !== endQuarter) {
+    const sameYear = startLabel.slice(0, 4) === endLabel.slice(0, 4);
+    name = `${startLabel}–${sameYear ? endLabel.slice(4) : endLabel}`;
+  }
   return {
-    start: ymd(quarterYear, startMonth, 1),
-    end: ymd(quarterYear, endMonth, endDay),
-    name: `${quarterYear}Q${quarterNum}`,
+    start: startOf(startQuarter),
+    end: new Date(startOf(endQuarter + 1).getTime() - 1),
+    name,
   };
 }
 
-function getLastQuarterBounds(now = new Date()) {
-  return getQuarterBoundsAgo(1, now);
-}
+// Quarter choices for a new raffle. Defaults to everything since the last raffle, up to
+// the last finished quarter (or the current one if nothing else is left).
+async function getQuarterOptions(now = new Date()) {
+  const current = getCurrentQuarter(now);
+  const latest = await prisma.raffle.findFirst({
+    orderBy: { end: "desc" },
+    select: { end: true },
+  });
 
-function getTwoQuartersAgoBounds(now = new Date()) {
-  return getQuarterBoundsAgo(2, now);
-}
+  let lastCovered = null;
+  if (latest) {
+    // Step back from the boundary so a time zone offset can't tip it into the next quarter.
+    const end = new Date(latest.end.getTime() - 12 * 60 * 60 * 1000);
+    lastCovered = end.getUTCFullYear() * 4 + Math.floor(end.getUTCMonth() / 3);
+  }
 
-function getLastYearBounds(now = new Date()) {
-  const tz = "America/Los_Angeles";
+  const start =
+    lastCovered === null ? current - 1 : Math.min(lastCovered + 1, current);
+  const end = Math.max(start, current - 1);
+  const oldest = Math.min(start, current - 11);
+  const quarters = [];
+  for (let q = current; q >= oldest; q--) quarters.push(quarterLabel(q));
 
-  // PST calendar parts
-  const y =
-    +new Intl.DateTimeFormat("en-CA", {
-      timeZone: tz,
-      year: "numeric",
-    }).format(now) - 1;
-  const name = `${y}`;
-  return { start: `${y}-01-01`, end: `${y}-12-31`, name };
+  return {
+    quarters,
+    current: quarterLabel(current),
+    lastCovered: lastCovered === null ? null : quarterLabel(lastCovered),
+    start: quarterLabel(start),
+    end: quarterLabel(end),
+  };
 }
 
 async function buildParticipants({ start, end }) {
@@ -77,22 +94,36 @@ async function buildParticipants({ start, end }) {
   }));
 }
 
-async function createRaffle({ rangeType, winnersTarget, nameOverride }) {
-  const now = new Date();
-  const bounds = getRangeBounds(rangeType, now);
-  const start = new Date(bounds.start + "T00:00:00"),
-    end = new Date(bounds.end + "T23:59:59.999");
-  const defaultName = bounds.name;
+async function createRaffle({
+  startQuarter,
+  endQuarter,
+  winnersTarget,
+  nameOverride,
+}) {
+  const from = parseQuarter(startQuarter);
+  const to = parseQuarter(endQuarter);
+  if (from === null || to === null || from > to) {
+    const e = new Error("The start quarter must be before the end quarter.");
+    e.code = "INVALID_RANGE";
+    throw e;
+  }
+
+  const { start, end, name: defaultName } = getQuarterRange(from, to);
   const name =
     nameOverride && nameOverride.trim() ? nameOverride.trim() : defaultName;
 
   const participants = await buildParticipants({ start, end });
+  if (participants.length === 0) {
+    const e = new Error(`No self check-ins found for ${defaultName}.`);
+    e.code = "NO_PARTICIPANTS";
+    throw e;
+  }
   const totalEntries = participants.reduce((a, b) => a + b.entries, 0);
 
   const raffle = await prisma.raffle.create({
     data: {
       name,
-      rangeType,
+      rangeType: "quarters",
       start,
       end,
       winnersTarget: Number(winnersTarget || 1),
@@ -143,7 +174,7 @@ async function drawWinner(raffleId, { allowExtra = false } = {}) {
     include: { participants: true, winners: true },
   });
   if (!raffle) throw new Error("raffle_not_found");
-  const already = raffle.winners.length;
+  const already = raffle.winners.filter((w) => !w.skippedAt).length;
   const needsExtraSlot = already >= raffle.winnersTarget;
   if (needsExtraSlot && !allowExtra) {
     const e = new Error("RAFFLE_COMPLETE");
@@ -158,7 +189,8 @@ async function drawWinner(raffleId, { allowExtra = false } = {}) {
     throw e;
   }
 
-  const order = already + 1;
+  // Skipped winners keep their number, so undoing a skip puts them back in place.
+  const order = raffle.winners.length + 1;
   const operations = [];
   if (needsExtraSlot) {
     operations.push(
@@ -203,20 +235,19 @@ async function listRaffles() {
   });
 }
 
-function getRangeBounds(rangeType, now = new Date()) {
-  if (rangeType === "last_year") return getLastYearBounds(now);
-  if (rangeType === "two_quarters_ago") return getTwoQuartersAgoBounds(now);
-  return getLastQuarterBounds(now);
+// A skipped winner keeps remaining = 0, so they can't be drawn again in this raffle.
+async function setWinnerSkipped(raffleId, winnerId, skipped) {
+  return prisma.raffleWinner.updateMany({
+    where: { id: winnerId, raffleId },
+    data: { skippedAt: skipped ? new Date() : null },
+  });
 }
 
 module.exports = {
   createRaffle,
   getRaffle,
   drawWinner,
+  setWinnerSkipped,
   listRaffles,
-  getQuarterBoundsAgo,
-  getLastQuarterBounds,
-  getTwoQuartersAgoBounds,
-  getLastYearBounds,
-  getRangeBounds,
+  getQuarterOptions,
 };
