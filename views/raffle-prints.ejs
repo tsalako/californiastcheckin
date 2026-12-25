@@ -1,0 +1,222 @@
+<%
+  const photos = raffle.photos;
+  const photoById = new Map(photos.map(p => [p.id, p]));
+  const assigned = Boolean(raffle.printsAssignedAt);
+  const waiting = activeWinners.filter(w => !w.picksSubmittedAt);
+  const ownerByPhoto = new Map(activeWinners.filter(w => w.photoId).map(w => [w.photoId, w]));
+  const pickCounts = new Map();
+  activeWinners.forEach(w => w.picks.forEach(p => pickCounts.set(p.photoId, (pickCounts.get(p.photoId) || 0) + 1)));
+
+  const emailLink = (w, link) => {
+    const body = [
+      `Heyo ${(w.name || '').split(' ')[0]},`,
+      `Thanks for coming over and checking in. I pulled the raffle winners for ${raffle.name} and you are a winner! Congrats! If you're confused about what's going on just send me a message.`,
+      `You won a print of one of my photos. Pick your top 4 here, in order:\n${link}`,
+      `That link is just for you, so please don't share it.`,
+      `Thanks,\nTofe`,
+    ].join('\n\n');
+    return 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(w.user.email)
+      + '&su=' + encodeURIComponent(`CSD Raffle ${raffle.name} Winner`) + '&body=' + encodeURIComponent(body);
+  };
+%>
+<section id="prints" class="mt-10 border-t pt-6">
+  <h2 class="text-xl font-semibold mb-4">Prints</h2>
+
+  <details class="border rounded mb-6" <%= assigned || waiting.length < activeWinners.length ? '' : 'open' %>>
+    <summary class="cursor-pointer select-none px-4 py-3 font-semibold">Photos (<%= photos.length %>)</summary>
+    <div class="p-4 pt-0">
+      <label id="photo-drop" class="block border-2 border-dashed rounded p-6 text-center cursor-pointer hover:bg-gray-50">
+        <span class="font-medium">Drop photos here, or click to choose them</span>
+        <span class="block text-xs text-gray-500 mt-1">They're shrunk before uploading. Keep your originals for printing.</span>
+        <input type="file" id="photo-input" accept="image/*" multiple class="sr-only">
+      </label>
+      <p id="photo-status" class="text-sm mt-2 whitespace-pre-line" aria-live="polite"></p>
+      <div class="mt-4" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:.75rem;max-height:520px;overflow:auto">
+        <% photos.forEach(photo => { %>
+          <div class="border rounded p-2 text-xs" data-photo-name="<%= photo.name %>">
+            <a href="/raffle/photos/<%= photo.id %>/full" target="_blank"><img src="/raffle/photos/<%= photo.id %>/thumb" alt="<%= photo.name %>" loading="lazy" class="w-full h-28 object-contain bg-gray-100"></a>
+            <div class="truncate mt-1" title="<%= photo.name %>"><%= photo.name %></div>
+            <% if (pickCounts.get(photo.id)) { %><div class="text-gray-500">Picked by <%= pickCounts.get(photo.id) %></div><% } %>
+            <div class="flex justify-between mt-1">
+              <form method="POST" action="/raffle/<%= raffle.id %>/photos/<%= photo.id %>/size">
+                <input type="hidden" name="large" value="<%= photo.isLarge ? '0' : '1' %>">
+                <button class="px-1 rounded border <%= photo.isLarge ? 'bg-black text-white' : 'text-gray-600' %>" aria-pressed="<%= photo.isLarge %>" aria-label="30x30 print: <%= photo.name %>">30x30</button>
+              </form>
+              <% if (!pickCounts.get(photo.id) && !ownerByPhoto.has(photo.id)) { %>
+                <form method="POST" action="/raffle/<%= raffle.id %>/photos/<%= photo.id %>/remove" data-confirm="Remove <%= photo.name %> from this raffle?">
+                  <button class="underline text-gray-600" aria-label="Remove <%= photo.name %>">Remove</button>
+                </form>
+              <% } %>
+            </div>
+          </div>
+        <% }) %>
+      </div>
+    </div>
+  </details>
+
+  <div class="flex items-center justify-between mb-2">
+    <h3 class="font-semibold">Picks (<%= activeWinners.length - waiting.length %> of <%= activeWinners.length %> replied)</h3>
+    <% if (assigned) { %>
+      <form method="POST" action="/raffle/<%= raffle.id %>/prints/reopen" data-confirm="Reopen picks? This clears the assigned prints, and winners can change their picks again.">
+        <button class="border px-3 py-1 rounded text-sm hover:bg-gray-50">Reopen picks</button>
+      </form>
+    <% } else if (activeWinners.length > waiting.length) { %>
+      <form method="POST" action="/raffle/<%= raffle.id %>/prints/assign" data-confirm="<%= waiting.length ? `${waiting.length} ${waiting.length === 1 ? "winner hasn't" : "winners haven't"} replied yet and won't get a print. ` : '' %>Assign prints now? Winners won't be able to change their picks.">
+        <button class="bg-indigo-600 text-white px-4 py-2 rounded">Assign prints</button>
+      </form>
+    <% } %>
+  </div>
+
+  <% if (!photos.length) { %><p class="text-sm text-amber-700 mb-2">Add your photos before emailing the links.</p><% } %>
+  <div class="overflow-x-auto">
+    <table class="w-full text-sm">
+      <thead class="bg-gray-50">
+        <tr>
+          <th class="p-2 text-left">Winner</th>
+          <th class="p-2 text-left">Picks, in order</th>
+          <th class="p-2 text-left"><%= assigned ? 'Print' : 'Link' %></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% activeWinners.forEach((w, i) => { %>
+          <% const link = `${baseUrl}/prints/${w.id}`; %>
+          <tr class="border-t align-top">
+            <td class="p-2"><%= i + 1 %>. <span class="font-medium"><%= w.name %></span></td>
+            <td class="p-2">
+              <% if (!w.picksSubmittedAt) { %><span class="text-gray-500">No reply yet</span>
+              <% } else if (w.printDeclined) { %><span class="text-gray-500">No thanks</span>
+              <% } else { %>
+                <div class="flex gap-2">
+                  <% w.picks.forEach(pick => { const photo = photoById.get(pick.photoId); %>
+                    <a href="/raffle/photos/<%= photo.id %>/full" target="_blank" title="<%= photo.name %>" class="relative block <%= assigned && w.photoId !== photo.id ? 'opacity-40' : '' %>">
+                      <img src="/raffle/photos/<%= photo.id %>/thumb" alt="Choice <%= pick.rank %>: <%= photo.name %>" class="w-16 h-16 object-cover rounded">
+                      <span class="absolute top-0 left-0 bg-black text-white text-xs px-1 rounded"><%= pick.rank %></span>
+                    </a>
+                  <% }) %>
+                </div>
+              <% } %>
+            </td>
+            <td class="p-2">
+              <% if (assigned) { %>
+                <% const got = w.photoId && photoById.get(w.photoId); %>
+                <% if (!got && w.picksSubmittedAt && !w.printDeclined) { %><p class="text-red-700 mb-1">All their picks are taken. Choose one:</p><% } %>
+                <form method="POST" action="/raffle/<%= raffle.id %>/winners/<%= w.id %>/print">
+                  <select name="photoId" data-autosubmit class="border p-1 rounded max-w-xs" aria-label="Print for <%= w.name %>">
+                    <option value="">No print</option>
+                    <% photos.filter(p => p.id === w.photoId || !ownerByPhoto.has(p.id)).forEach(p => { %>
+                      <% const pick = w.picks.find(x => x.photoId === p.id); %>
+                      <option value="<%= p.id %>" <%= p.id === w.photoId ? 'selected' : '' %>><%= p.name %><%= pick ? ` (choice ${pick.rank})` : '' %><%= p.isLarge ? ' – 30x30' : '' %></option>
+                    <% }) %>
+                  </select>
+                </form>
+              <% } else { %>
+                <div class="flex gap-3">
+                  <% if (w.user && w.user.email) { %><a href="<%= emailLink(w, link) %>" target="_blank" rel="noopener" class="underline">Email</a><% } %>
+                  <button type="button" class="underline text-gray-600" data-copy-link="<%= link %>">Copy link</button>
+                </div>
+              <% } %>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<script>
+  (function() {
+    document.querySelectorAll('form[data-confirm]').forEach((form) => {
+      form.addEventListener('submit', (event) => {
+        if (!window.confirm(form.dataset.confirm)) event.preventDefault();
+      });
+    });
+    document.querySelectorAll('select[data-autosubmit]').forEach((select) => {
+      select.addEventListener('change', () => select.form.submit());
+    });
+    document.querySelectorAll('[data-copy-link]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(button.dataset.copyLink);
+          button.textContent = 'Copied!';
+          setTimeout(() => { button.textContent = 'Copy link'; }, 1500);
+        } catch (err) {
+          window.prompt('Copy this link:', button.dataset.copyLink);
+        }
+      });
+    });
+
+    // --- Photo upload ---
+    const drop = document.getElementById('photo-drop');
+    const input = document.getElementById('photo-input');
+    const status = document.getElementById('photo-status');
+    let uploading = false;
+
+    // Re-encoding also strips the location and other details stored in the original file.
+    async function shrink(bitmap, maxSide, quality) {
+      const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(bitmap.width * scale);
+      canvas.height = Math.round(bitmap.height * scale);
+      canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      return new Promise((resolve, reject) => canvas.toBlob(
+        (blob) => blob ? resolve(blob) : reject(new Error('Could not shrink photo')), 'image/jpeg', quality));
+    }
+
+    async function upload(file) {
+      let bitmap;
+      try {
+        bitmap = await createImageBitmap(file);
+      } catch (err) {
+        throw new Error("this browser can't open it. Try Safari, or save it as a JPG");
+      }
+      const thumb = await shrink(bitmap, 500, 0.8);
+      const full = await shrink(bitmap, 1600, 0.82);
+      bitmap.close();
+      const res = await fetch('/raffle/<%= raffle.id %>/photos?name=' + encodeURIComponent(file.name), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/octet-stream', 'x-thumb-size': String(thumb.size) },
+        body: new Blob([thumb, full]),
+      });
+      if (!res.ok) throw new Error(res.status === 401 ? 'you were signed out. Reload the page' : 'upload failed');
+    }
+
+    async function uploadAll(files) {
+      if (uploading || !files.length) return;
+      uploading = true;
+      // Photos already here are skipped, so after a failure you can drop the whole folder again.
+      const seen = new Set([...document.querySelectorAll('[data-photo-name]')].map((el) => el.dataset.photoName));
+      const queue = files.filter((f) => !seen.has(f.name) && seen.add(f.name));
+      const skipped = files.length - queue.length;
+      const total = queue.length;
+      const problems = [];
+      let done = 0;
+      const show = () => { status.textContent = `Uploading ${done} of ${total}...`; };
+      show();
+      async function worker() {
+        for (let file = queue.shift(); file; file = queue.shift()) {
+          try { await upload(file); } catch (err) { problems.push(`${file.name}: ${err.message}.`); }
+          done += 1;
+          show();
+        }
+      }
+      await Promise.all([worker(), worker(), worker()]);
+      uploading = false;
+      if (!problems.length && !skipped) return location.reload();
+      const lines = [`Added ${total - problems.length}.`];
+      if (skipped) lines.push(`Skipped ${skipped} with a name that's already here.`);
+      if (problems.length) lines.push(`Couldn't add ${problems.length}:`, ...problems);
+      lines.push('Reload the page to see the new photos.');
+      status.textContent = lines.join('\n');
+    }
+
+    input.addEventListener('change', () => { uploadAll([...input.files]); input.value = ''; });
+    drop.addEventListener('dragover', (event) => { event.preventDefault(); drop.classList.add('bg-gray-100'); });
+    drop.addEventListener('dragleave', () => drop.classList.remove('bg-gray-100'));
+    drop.addEventListener('drop', (event) => {
+      event.preventDefault();
+      drop.classList.remove('bg-gray-100');
+      uploadAll([...event.dataTransfer.files]);
+    });
+    window.addEventListener('beforeunload', (event) => { if (uploading) event.preventDefault(); });
+  })();
+</script>

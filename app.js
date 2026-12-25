@@ -26,6 +26,7 @@ const dashboardRoute = require("./routes/dashboard");
 const raffleRoutes = require("./routes/raffle");
 const retroRoutes = require("./routes/retro");
 const checkinRoutes = require("./routes/checkin");
+const printsRoutes = require("./routes/prints");
 const {
   isCheckInAuthorized,
   requireCheckInToken,
@@ -249,6 +250,7 @@ app.use(dashboardRoute);
 app.use("/raffle", raffleRoutes);
 app.use("/retro", retroRoutes);
 app.use("/checkin", checkinRoutes);
+app.use("/prints", printsRoutes);
 
 function envFlag(name) {
   return process.env[name] === "true";

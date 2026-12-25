@@ -97,8 +97,10 @@ model Raffle {
   winnersTarget Int
   totalEntries  Int
   createdAt     DateTime @default(now())
+  printsAssignedAt DateTime?
   participants  RaffleParticipant[]
   winners       RaffleWinner[]
+  photos        RafflePhoto[]
 }
 
 model RaffleParticipant {
@@ -124,7 +126,39 @@ model RaffleWinner {
   name      String
   drawOrder Int
   skippedAt DateTime?
+  picksSubmittedAt DateTime?
+  printDeclined Boolean @default(false)
+  photo     RafflePhoto? @relation("AssignedPrint", fields: [photoId], references: [id], onDelete: SetNull)
+  photoId   String? @unique
+  picks     RafflePick[]
   createdAt DateTime @default(now())
 
   @@index([raffleId])
+}
+
+model RafflePhoto {
+  id        String  @id @default(uuid())
+  raffle    Raffle  @relation(fields: [raffleId], references: [id], onDelete: Cascade)
+  raffleId  String
+  name      String
+  isLarge   Boolean @default(false)
+  fullClearedAt DateTime?
+  createdAt DateTime @default(now())
+  picks     RafflePick[]
+  winner    RaffleWinner? @relation("AssignedPrint")
+
+  @@index([raffleId])
+}
+
+model RafflePick {
+  id        String  @id @default(uuid())
+  winner    RaffleWinner @relation(fields: [winnerId], references: [id], onDelete: Cascade)
+  winnerId  String
+  photo     RafflePhoto @relation(fields: [photoId], references: [id], onDelete: Cascade)
+  photoId   String
+  rank      Int
+
+  @@unique([winnerId, rank])
+  @@unique([winnerId, photoId])
+  @@index([photoId])
 }

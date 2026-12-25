@@ -150,8 +150,12 @@ async function getRaffle(id) {
       participants: true,
       winners: {
         orderBy: { drawOrder: "asc" },
-        include: { user: { select: { email: true } } },
+        include: {
+          user: { select: { email: true } },
+          picks: { orderBy: { rank: "asc" } },
+        },
       },
+      photos: { orderBy: [{ name: "asc" }, { id: "asc" }] },
     },
   });
 }
@@ -239,7 +243,10 @@ async function listRaffles() {
 async function setWinnerSkipped(raffleId, winnerId, skipped) {
   return prisma.raffleWinner.updateMany({
     where: { id: winnerId, raffleId },
-    data: { skippedAt: skipped ? new Date() : null },
+    // Skipping also frees up any print they were given.
+    data: skipped
+      ? { skippedAt: new Date(), photoId: null }
+      : { skippedAt: null },
   });
 }
 

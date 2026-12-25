@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pick your print</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 text-gray-900">
+  <% const closed = Boolean(raffle.printsAssignedAt); %>
+  <% const photoUrl = (id, size) => `/prints/${winner.id}/photos/${id}/${size}`; %>
+  <main class="max-w-5xl mx-auto p-4 <%= closed ? '' : 'pb-48' %>">
+    <h1 class="text-2xl font-bold">Congrats, <%= (winner.name || '').split(' ')[0] %>! You won a print.</h1>
+
+    <% if (error) { %><div class="mt-4 p-3 rounded bg-red-50 text-red-700"><%= error %></div><% } %>
+
+    <% if (closed) { %>
+      <p class="mt-3">Picks are closed. Tofe will reach out about your print.</p>
+    <% } else if (!photos.length) { %>
+      <p class="mt-3">The photos aren't up yet. Please check back soon.</p>
+    <% } else { %>
+      <% if (winner.printDeclined) { %>
+        <div class="mt-4 p-3 rounded bg-emerald-50 text-emerald-700">Got it, no print for you. Changed your mind? Just pick below.</div>
+      <% } else if (winner.picksSubmittedAt) { %>
+        <div class="mt-4 p-3 rounded bg-emerald-50 text-emerald-700">Your picks are saved. You can change them until the prints are given out.</div>
+      <% } %>
+      <p class="mt-3">Tap your top <%= pickCount %> in order, favorite first. Tap one again to remove it.</p>
+      <p class="text-sm text-gray-600">Each photo can only go to one person, so you'll get your highest pick that's still available. Prints are 8x10 or 8x12 unless marked 30x30.</p>
+
+      <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 mt-4">
+        <% photos.forEach(photo => { %>
+          <div class="relative bg-white rounded shadow overflow-hidden" data-tile="<%= photo.id %>">
+            <button type="button" class="block w-full" data-toggle="<%= photo.id %>" aria-pressed="false" aria-label="Pick <%= photo.name %>">
+              <img src="<%= photoUrl(photo.id, 'thumb') %>" alt="<%= photo.name %>" loading="lazy" class="w-full h-44 object-contain bg-gray-200">
+            </button>
+            <span data-badge class="hidden absolute top-2 left-2 w-8 h-8 rounded-full bg-indigo-600 text-white font-bold flex items-center justify-center pointer-events-none"></span>
+            <% if (photo.isLarge) { %><span class="absolute top-2 right-2 bg-black text-white text-xs px-2 py-1 rounded pointer-events-none">30x30</span><% } %>
+            <button type="button" class="w-full text-sm underline py-2" data-view="<%= photo.id %>" aria-label="See <%= photo.name %> bigger">See bigger</button>
+          </div>
+        <% }) %>
+      </div>
+
+      <dialog id="viewer" class="p-0 rounded bg-white" style="max-width:95vw;max-height:95vh">
+        <img id="viewer-image" alt="" style="max-width:95vw;max-height:80vh">
+        <div class="flex justify-between p-3">
+          <button type="button" id="viewer-close" class="px-4 py-2 border rounded">Close</button>
+          <button type="button" id="viewer-pick" class="px-4 py-2 rounded bg-indigo-600 text-white"></button>
+        </div>
+      </dialog>
+
+      <div class="fixed bottom-0 left-0 right-0 bg-white border-t shadow-lg">
+        <div class="max-w-5xl mx-auto p-3 flex items-center gap-3 flex-wrap">
+          <div id="slots" class="flex gap-2" aria-label="Your picks"></div>
+          <form id="picks-form" method="POST" action="/prints/<%= winner.id %>/picks" class="ml-auto">
+            <div id="pick-inputs"></div>
+            <button id="submit-picks" class="bg-indigo-600 text-white px-4 py-2 rounded disabled:opacity-50"></button>
+          </form>
+          <form method="POST" action="/prints/<%= winner.id %>/decline">
+            <button class="text-sm underline text-gray-600">No thanks, I don't want a print</button>
+          </form>
+        </div>
+      </div>
+
+      <script>
+        (function() {
+          // Ids only, so nothing here needs escaping.
+          const pickCount = <%= pickCount %>;
+          const picks = <%- JSON.stringify(winner.picks.map(p => p.photoId)) %>;
+          const base = '/prints/<%= winner.id %>/photos/';
+          const slots = document.getElementById('slots');
+          const inputs = document.getElementById('pick-inputs');
+          const submit = document.getElementById('submit-picks');
+          const viewer = document.getElementById('viewer');
+          const viewerPick = document.getElementById('viewer-pick');
+          const alreadySaved = <%= Boolean(winner.picksSubmittedAt && !winner.printDeclined) %>;
+          let viewing = null;
+
+          function toggle(id) {
+            const at = picks.indexOf(id);
+            if (at >= 0) picks.splice(at, 1);
+            else if (picks.length < pickCount) picks.push(id);
+            else {
+              submit.textContent = `Remove one first (max ${pickCount})`;
+              setTimeout(render, 1500);
+              return;
+            }
+            render();
+          }
+
+          function render() {
+            document.querySelectorAll('[data-tile]').forEach((tile) => {
+              const at = picks.indexOf(tile.dataset.tile);
+              const badge = tile.querySelector('[data-badge]');
+              badge.textContent = at + 1;
+              badge.classList.toggle('hidden', at < 0);
+              tile.style.outline = at < 0 ? '' : '4px solid #4f46e5';
+              tile.querySelector('[data-toggle]').setAttribute('aria-pressed', String(at >= 0));
+            });
+
+            slots.replaceChildren();
+            inputs.replaceChildren();
+            for (let i = 0; i < pickCount; i++) {
+              const slot = document.createElement('button');
+              slot.type = 'button';
+              slot.className = 'relative w-14 h-14 rounded border bg-gray-100 text-gray-500 overflow-hidden';
+              if (picks[i]) {
+                const img = document.createElement('img');
+                img.src = `${base}${picks[i]}/thumb`;
+                img.alt = '';
+                img.className = 'w-full h-full object-cover';
+                const number = document.createElement('span');
+                number.className = 'absolute top-0 left-0 bg-indigo-600 text-white text-xs px-1';
+                number.textContent = i + 1;
+                slot.append(img, number);
+                slot.setAttribute('aria-label', `Remove choice ${i + 1}`);
+                slot.addEventListener('click', () => toggle(picks[i]));
+                const input = document.createElement('input');
+                input.type = 'hidden';
+                input.name = 'photoIds';
+                input.value = picks[i];
+                inputs.appendChild(input);
+              } else {
+                slot.textContent = i + 1;
+                slot.disabled = true;
+              }
+              slots.appendChild(slot);
+            }
+
+            const left = pickCount - picks.length;
+            submit.disabled = left > 0;
+            submit.textContent = left > 0 ? `Pick ${left} more` : alreadySaved ? 'Update my picks' : 'Send my picks';
+            if (viewing) {
+              const at = picks.indexOf(viewing);
+              viewerPick.textContent = at >= 0 ? `Remove (choice ${at + 1})` : left > 0 ? `Make this choice ${picks.length + 1}` : `You have ${pickCount} already`;
+              viewerPick.disabled = at < 0 && left === 0;
+            }
+          }
+
+          document.querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('click', () => toggle(b.dataset.toggle)));
+          document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => {
+            viewing = b.dataset.view;
+            document.getElementById('viewer-image').src = `${base}${viewing}/full`;
+            render();
+            viewer.showModal();
+          }));
+          viewerPick.addEventListener('click', () => { toggle(viewing); viewer.close(); });
+          document.getElementById('viewer-close').addEventListener('click', () => viewer.close());
+          render();
+        })();
+      </script>
+    <% } %>
+  </main>
+</body>
+</html>
