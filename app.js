@@ -45,16 +45,19 @@ function getConfiguredSecret() {
   return process.env.SESSION_SECRET || process.env.JWT_SECRET || process.env.PASS_SECRET || "";
 }
 
+// Public, so a signature made with it proves nothing.
+const FALLBACK_SECRET = "dev-secret-change-me";
+
 function getIdentitySecret() {
-  return getConfiguredSecret() || "dev-secret-change-me";
+  return getConfiguredSecret() || FALLBACK_SECRET;
 }
 
-function signPayload(payload) {
-  return crypto.createHmac("sha256", getIdentitySecret()).update(payload).digest("base64url");
+function signPayload(payload, secret = getIdentitySecret()) {
+  return crypto.createHmac("sha256", secret).update(payload).digest("base64url");
 }
 
-function isValidSignature(payload, signature) {
-  const expectedSignature = signPayload(payload);
+function isValidSignature(payload, signature, secret = getIdentitySecret()) {
+  const expectedSignature = signPayload(payload, secret);
   const signatureBuffer = Buffer.from(signature);
   const expectedBuffer = Buffer.from(expectedSignature);
   if (signatureBuffer.length !== expectedBuffer.length) return false;
@@ -79,11 +82,13 @@ function parseIdentityCookie(req) {
   const [payload, signature] = decodeURIComponent(rawCookie).split(".");
   if (!payload || !signature) return null;
 
-  if (!isValidSignature(payload, signature)) return null;
+  // Guests remembered before a private secret was set stay signed in, without card access.
+  const isTrusted = isValidSignature(payload, signature);
+  if (!isTrusted && !isValidSignature(payload, signature, FALLBACK_SECRET)) return null;
 
   const identity = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
   if (!identity.email) return null;
-  return identity;
+  return { ...identity, cardAccess: isTrusted && Boolean(identity.cardAccess) };
 }
 
 function getIdentity(req) {
