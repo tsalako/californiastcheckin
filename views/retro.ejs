@@ -160,20 +160,33 @@
     if (matches.length) setActive(0);
   }
 
+  // Submitting a name overwrites that user's name. Lock it for a picked person who
+  // already has one: disabled fields aren't submitted, so adding a visit can't rename them.
+  function setNameLocked(locked) {
+    nameField.disabled = locked;
+    nameField.classList.toggle('bg-gray-100', locked);
+  }
+
+  function clearSelection() {
+    selected = null;
+    nameField.value = '';
+    setNameLocked(false);
+  }
+
   function choose(person) {
     selected = person;
     personSearch.value = person.name || person.email;
     emailField.value = person.email;
     nameField.value = person.name || '';
+    setNameLocked(Boolean(person.name));
     closeResults();
   }
 
   personSearch.addEventListener('input', () => {
     // Searching again drops the previous pick, so a visit can't go to the wrong person.
     if (selected) {
-      selected = null;
+      clearSelection();
       emailField.value = '';
-      nameField.value = '';
     }
     showResults();
   });
@@ -192,12 +205,11 @@
     }
   });
 
-  // Submitting a name overwrites that user's name, so don't carry a picked name over to a different email.
+  // Don't carry a picked name over to a different email.
   emailField.addEventListener('input', () => {
     if (!selected) return;
-    if (nameField.value === (selected.name || '')) nameField.value = '';
+    clearSelection();
     personSearch.value = '';
-    selected = null;
   });
 </script>
 </body>
