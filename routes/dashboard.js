@@ -252,7 +252,6 @@ router.get("/dashboard", async (req, res) => {
       LEFT JOIN "Visit" AS v
         ON v."userId" = u."id"
       AND ${betweenVisit}
-      AND v."kind" = 'self'
       WHERE ( ${isProd()} = false OR COALESCE(u."role",'user') <> 'house')
       GROUP BY u."id"
       HAVING COUNT(v.*) > 0
