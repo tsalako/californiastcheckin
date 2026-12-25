@@ -67,17 +67,6 @@
               data-shape="rectangular"
               data-logo_alignment="left"
             ></div>
-            <button type="button" id="altSignInToggle" class="card-link">Sign in without Google</button>
-          </div>
-
-          <div id="manualPanel" class="card-panel" hidden>
-            <form id="manualSignInForm">
-              <label>First name <input type="text" id="firstName" autocomplete="given-name" required /></label>
-              <label>Last name <input type="text" id="lastName" autocomplete="family-name" required /></label>
-              <label class="wide">Email <input type="email" id="emailManual" autocomplete="email" required /></label>
-              <button type="submit" id="manualSubmit" class="card-button wide">Continue</button>
-            </form>
-            <button type="button" id="backToGoogle" class="card-link">Back to Google sign-in</button>
           </div>
 
           <div id="statusPanel" class="card-panel" hidden>
@@ -89,6 +78,9 @@
               <p id="statusText"></p>
             </div>
             <button type="button" id="checkInButton" class="card-button">Check in</button>
+            <button type="button" id="googleFromStatus" class="card-link" hidden>
+              Sign in with Google to see it now
+            </button>
           </div>
         </div>
 
@@ -132,23 +124,26 @@
     <script>
       let userEmail = "",
         fullName = "";
-      const isApple = /iPhone|iPad|iPod/i.test(navigator.userAgent);
-
       const byId = (id) => document.getElementById(id);
       const checkInButton = byId("checkInButton");
 
       function showPanel(id) {
         for (const panel of byId("cardPanels").children) panel.hidden = panel.id !== id;
-        byId(id).classList.remove("card-panel-pending");
+        // Google can't draw its button in an element that isn't laid out, so this panel is
+        // moved out of the way instead.
+        byId("signInPanel").hidden = false;
+        byId("signInPanel").classList.toggle("card-panel-away", id !== "signInPanel");
+        byId("signInPanel").classList.remove("card-panel-pending");
       }
 
-      function showStatus({ title = "", text = "", button = "", busy = false }) {
+      function showStatus({ title = "", text = "", button = "", busy = false, offerGoogle = false }) {
         byId("statusTitle").textContent = title;
         byId("statusTitle").hidden = !title;
         byId("statusText").textContent = text;
         byId("statusCloud").toggleAttribute("hidden", !busy);
         checkInButton.textContent = button;
         checkInButton.hidden = !button;
+        byId("googleFromStatus").hidden = !offerGoogle;
         byId("statusPanel").classList.toggle("card-panel-busy", busy);
         showPanel("statusPanel");
       }
@@ -245,15 +240,35 @@
       function showCheckIn(name) {
         const greeting = `Hi, ${name.split(" ")[0]}`;
         if (!window.AUTO_CHECK_IN_AUTHORIZED) {
-          showStatus({
-            title: greeting,
-            text: "Tap your phone on the tag at the house to check in and see your card.",
-          });
+          showSavedCard(greeting);
         } else if (window.AUTO_VISIT_RECORDING) {
           checkIn();
         } else {
           showStatus({ title: greeting, text: "Ready when you are.", button: "Check in" });
         }
+      }
+
+      // Without the check-in tag, guests can look at their card but nothing is recorded.
+      async function showSavedCard(greeting) {
+        showStatus({ text: "Getting your card", busy: true });
+        let status = 0;
+        let data = {};
+        try {
+          const res = await fetch("/card");
+          status = res.status;
+          data = await res.json().catch(() => ({}));
+          if (res.ok) {
+            window.showCheckInCard(data);
+            return;
+          }
+        } catch (err) {
+          console.warn("Could not load the card.", err);
+        }
+        showStatus({
+          title: greeting,
+          text: "Tap your phone on the tag at the house to check in and see your card.",
+          offerGoogle: status === 403 && data.googleSignInHelps,
+        });
       }
 
       async function onSignIn(response) {
@@ -271,36 +286,9 @@
         handleSignedInState(payload.email, payload.name);
       }
 
-      byId("altSignInToggle").addEventListener("click", () => {
-        showPanel("manualPanel");
-        byId("firstName").focus();
-      });
-      byId("backToGoogle").addEventListener("click", () => showPanel("signInPanel"));
-
-      document.getElementById("manualSignInForm").addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const first = document.getElementById("firstName").value.trim();
-        const last = document.getElementById("lastName").value.trim();
-        const email = document.getElementById("emailManual").value.trim();
-        if (!first || !last || !email) return;
-        const name = `${first} ${last}`;
-        showStatus({ text: "Signing you in", busy: true });
-
-        try {
-          const identity = await saveManualServerIdentity(email, name);
-          if (identity) {
-            return handleSignedInState(identity.email, identity.name, { skipServerPersist: true });
-          }
-        } catch (err) {
-          console.warn("Could not persist manual sign-in to the server session.", err);
-        }
-
-        handleSignedInState(email, name);
-      });
+      byId("googleFromStatus").addEventListener("click", () => showPanel("signInPanel"));
 
       window.addEventListener("DOMContentLoaded", async () => {
-        if (!isApple) byId("altSignInToggle").hidden = true;
-
         let identity = null;
         try {
           identity = await getServerIdentity();

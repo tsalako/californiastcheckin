@@ -16,7 +16,7 @@ body {
 .card-status p { margin: 0; color: #4b5563; font-size: 16px; }
 
 .card {
-  border-radius: 18px; overflow: hidden; background: #1e293b; color: #f8fafc;
+  position: relative; border-radius: 18px; overflow: hidden; background: #1e293b; color: #f8fafc;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
 }
 .card-brand { display: flex; align-items: center; gap: 4px; padding: 10px; font-weight: 500; }
@@ -25,7 +25,8 @@ body {
 .card-panel {
   min-height: 206px; padding: 18px; display: flex; flex-direction: column; justify-content: center;
 }
-.card-panel-pending { visibility: hidden; }
+.card-panel-pending, .card-panel-away { visibility: hidden; }
+.card-panel-away { position: absolute; width: 100%; }
 .card-panel-busy { text-align: center; }
 .card-panel h2 { font-size: 22px; line-height: 1.25; font-weight: 600; margin: 0 0 4px; overflow-wrap: anywhere; }
 .card-panel p { font-size: 16px; line-height: 1.4; margin: 0 0 18px; overflow-wrap: anywhere; }
@@ -39,13 +40,6 @@ body {
 .card-link {
   align-self: center; margin-top: 6px; padding: 10px; border: 0; background: none;
   color: inherit; font: inherit; font-size: 15px; text-decoration: underline; cursor: pointer;
-}
-.card-panel form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.card-panel .wide { grid-column: 1 / -1; }
-.card-panel label { font-size: 14px; }
-.card-panel input {
-  display: block; width: 100%; margin-top: 4px; padding: 11px 12px;
-  border: 1px solid #94a3b8; border-radius: 8px; background: #fff; color: #1e1e1e; font: inherit; font-size: 16px;
 }
 .card :focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
 

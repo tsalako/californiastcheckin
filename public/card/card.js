@@ -1,4 +1,4 @@
-// Fills in the check-in card from the /record-visit response.
+// Fills in the check-in card from the /record-visit or /card response.
 (() => {
   const SVG = "http://www.w3.org/2000/svg";
   const CLOUD =
@@ -64,11 +64,21 @@
           "svg",
           { viewBox: "0 2 104 66", "aria-hidden": "true" },
           number <= card.visits
-            ? hole(number, number === card.visits && !card.alreadyCheckedIn)
+            ? hole(number, number === card.visits && card.status === "checkedIn")
             : outline(number, number === goal, card.punches, count < 16)
         )
       )
     );
+  }
+
+  function subtitleText(card) {
+    if (card.status === "viewing") {
+      return card.lastVisit.startsWith("Today")
+        ? "You’re checked in for today."
+        : "Tap the tag at the house to check in.";
+    }
+    if (card.status === "alreadyCheckedIn") return "Today’s visit was already counted.";
+    return card.checkedInAt;
   }
 
   function progressText({ visits, punches }) {
@@ -78,7 +88,8 @@
   }
 
   function titleText(card, firstName) {
-    if (card.alreadyCheckedIn) return "You’re already checked in";
+    if (card.status === "viewing") return `Hi, ${firstName}`;
+    if (card.status === "alreadyCheckedIn") return "You’re already checked in";
     if (card.visits === 1) return `Welcome, ${firstName}`;
     if (card.visits === card.level.startsAt) return `You’re now a ${card.level.name}`;
     if (card.visits === card.punches.goal) return `That’s ${card.visits} visits, ${firstName}`;
@@ -121,9 +132,7 @@
 
   window.showCheckInCard = (card) => {
     byId("cardTitle").textContent = titleText(card, card.name.split(" ")[0]);
-    byId("cardSubtitle").textContent = card.alreadyCheckedIn
-      ? "Today’s visit was already counted."
-      : card.checkedInAt;
+    byId("cardSubtitle").textContent = subtitleText(card);
     byId("cardName").textContent = card.name;
     byId("cardVisits").textContent = card.visits;
     byId("cardLevel").textContent = card.level.name;

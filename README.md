@@ -43,6 +43,11 @@ homepage visit is not enough to record a visit or add companion
 check-ins. The browser page strips the token from the visible URL after the
 authorized page load and clears its in-memory copy after a successful check-in.
 
+Without the tag, returning guests can still look at their card at `/`, but nothing is
+recorded. This only works on a phone that has checked in at the house or signed in with
+Google, and only when `SESSION_SECRET` is set to a long random value, because that is
+what stops the sign-in cookie from being forged.
+
 ## Protected admin pages
 
 Set `ADMIN_PASSWORD` to require a shared password before viewing or submitting

@@ -45,31 +45,27 @@ function formatLastVisit(visit, now) {
   return inPacific(visit.occurredAt, sameYear ? "MMM d" : "MMM d, yyyy");
 }
 
-// Records today's visit (at most one a day) and returns what the guest's card shows.
-async function checkIn(email, name) {
-  const user = await getOrCreateUserByEmail(email, name);
-  const alreadyCheckedIn = isProd() && (await alreadyCheckedInToday(user.id));
-  const visit = alreadyCheckedIn ? null : await recordVisit({ userId: user.id });
-  const now = visit ? visit.occurredAt : new Date();
-
-  // "Last visit" is the one before this check-in.
+// `newVisit` is the visit recorded by this check-in, if any; "last visit" is the one before it.
+async function buildCard(user, status, newVisit = null) {
+  const now = newVisit ? newVisit.occurredAt : new Date();
   const [visits, lastVisit, year] = await Promise.all([
     visitsCount(user.id),
     prisma.visit.findFirst({
-      where: { userId: user.id, ...(visit && { id: { not: visit.id } }) },
+      where: { userId: user.id, ...(newVisit && { id: { not: newVisit.id } }) },
       orderBy: { occurredAt: "desc" },
       select: { occurredAt: true, kind: true },
     }),
-    // An extra: if it fails, the guest should still be checked in and see their card.
+    // An extra: if it fails, the guest should still see their card.
     getYearInReview(user.id, now).catch((err) => {
       console.error("Failed to load the year in review:", err);
       return null;
     }),
   ]);
+  if (!visits) return null;
   const level = getLevelDetails(visits);
 
   return {
-    alreadyCheckedIn,
+    status,
     checkedInAt: inPacific(now, "EEEE, MMMM d, h:mm a"),
     name: user.name || user.email,
     visits,
@@ -85,4 +81,19 @@ async function checkIn(email, name) {
   };
 }
 
-module.exports = { checkIn, getPunches };
+// Records today's visit (at most one a day) and returns the guest's card.
+async function checkIn(email, name) {
+  const user = await getOrCreateUserByEmail(email, name);
+  if (isProd() && (await alreadyCheckedInToday(user.id))) {
+    return buildCard(user, "alreadyCheckedIn");
+  }
+  return buildCard(user, "checkedIn", await recordVisit({ userId: user.id }));
+}
+
+// The guest's card without checking in, or null if they have never visited.
+async function getCard(email) {
+  const user = await prisma.user.findUnique({ where: { email } });
+  return user && buildCard(user, "viewing");
+}
+
+module.exports = { checkIn, getCard, getPunches };

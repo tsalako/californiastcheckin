@@ -11,7 +11,7 @@ const {
   unregisterDevice,
   getUpdatedPass,
 } = require("./utils/appleWallet");
-const { checkIn } = require("./services/card");
+const { checkIn, getCard } = require("./services/card");
 
 const dashboardRoute = require("./routes/dashboard");
 const raffleRoutes = require("./routes/raffle");
@@ -41,8 +41,12 @@ function getCookieValue(req, name) {
     ?.slice(name.length + 1);
 }
 
+function getConfiguredSecret() {
+  return process.env.SESSION_SECRET || process.env.JWT_SECRET || process.env.PASS_SECRET || "";
+}
+
 function getIdentitySecret() {
-  return process.env.SESSION_SECRET || process.env.JWT_SECRET || process.env.PASS_SECRET || "dev-secret-change-me";
+  return getConfiguredSecret() || "dev-secret-change-me";
 }
 
 function signPayload(payload) {
@@ -82,10 +86,31 @@ function parseIdentityCookie(req) {
   return identity;
 }
 
+function getIdentity(req) {
+  try {
+    return parseIdentityCookie(req);
+  } catch (err) {
+    return null;
+  }
+}
+
+// Without a private signing secret the cookie could be forged, so it proves nothing.
+function hasCardAccess(req, email) {
+  const identity = getIdentity(req);
+  return Boolean(
+    getConfiguredSecret() &&
+      identity?.cardAccess &&
+      identity.email.toLowerCase() === email.toLowerCase()
+  );
+}
+
 function setIdentityCookie(req, res, identity) {
   res.cookie(identityCookieName, serializeIdentity({
     email: identity.email,
     name: identity.name || identity.email,
+    // Whether this phone may see the card without the check-in tag. Earned by a Google
+    // sign-in or a check-in at the house, because anyone can type any email.
+    cardAccess: Boolean(identity.cardAccess),
     iat: Date.now(),
   }), {
     httpOnly: true,
@@ -215,7 +240,7 @@ app.post("/auth/google", async (req, res) => {
     }
 
     const identity = await verifyGoogleCredential(credential);
-    setIdentityCookie(req, res, identity);
+    setIdentityCookie(req, res, { ...identity, cardAccess: true });
     res.json({ ok: true, identity });
   } catch (err) {
     console.error("auth/google error:", err);
@@ -230,7 +255,7 @@ app.post("/auth/manual", (req, res) => {
   }
 
   const identity = { email, name: name || email };
-  setIdentityCookie(req, res, identity);
+  setIdentityCookie(req, res, { ...identity, cardAccess: hasCardAccess(req, email) });
   res.json({ ok: true, identity });
 });
 
@@ -285,11 +310,29 @@ app.post("/record-visit", requireCheckInToken, async (req, res) => {
   }
   try {
     const card = await checkIn(email, name);
+    setIdentityCookie(req, res, { email, name, cardAccess: true });
     res.json(card);
-    console.log(`${card.name} ${card.alreadyCheckedIn ? "was already checked in" : "checked in"}.`);
+    console.log(`${card.name} ${card.status === "checkedIn" ? "checked in" : "was already checked in"}.`);
   } catch (err) {
     console.error("record-visit error:", err);
     res.status(500).json({ message: "Couldn’t check you in. Please try again." });
+  }
+});
+
+// The remembered guest's card, for looking at it away from the check-in tag. Records nothing.
+app.get("/card", async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  const identity = getIdentity(req);
+  if (!identity || !hasCardAccess(req, identity.email)) {
+    return res.status(403).json({ googleSignInHelps: Boolean(getConfiguredSecret()) });
+  }
+  try {
+    const card = await getCard(identity.email);
+    if (!card) return res.status(404).json({});
+    res.json(card);
+  } catch (err) {
+    console.error("card error:", err);
+    res.status(500).json({});
   }
 });
 
