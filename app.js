@@ -6,21 +6,12 @@ const path = require("path");
 require("dotenv").config();
 
 const {
-  hasGooglePass,
-  createGooglePass,
-  updatePassObject,
-  createPassClass,
-} = require("./utils/googleWallet");
-
-const {
-  hasApplePass,
-  createApplePass,
   registerDevice,
   getUpdatedSerialNumbers,
   unregisterDevice,
   getUpdatedPass,
-  sendPushUpdateByEmail,
 } = require("./utils/appleWallet");
+const { checkIn } = require("./services/card");
 
 const dashboardRoute = require("./routes/dashboard");
 const raffleRoutes = require("./routes/raffle");
@@ -262,17 +253,8 @@ app.get("/", (req, res) => {
   res.render("index", {
     googleClientId: process.env.GCP_PROJECT_ID,
     autoCheckInAuthorized,
-    autoPassCreation:
-      autoCheckInAuthorized && envFlag("AUTO_PASS_CREATION"),
     autoVisitRecording:
       autoCheckInAuthorized && envFlag("AUTO_VISIT_RECORDING"),
-    autoClickCreationLinks:
-      autoCheckInAuthorized && envFlag("AUTO_CLICK_CREATION_LINKS"),
-    autoClickRecordingLinks:
-      autoCheckInAuthorized && envFlag("AUTO_CLICK_RECORDING_LINKS"),
-    closeAfterWalletRedirect:
-      autoCheckInAuthorized && envFlag("CLOSE_AFTER_WALLET_REDIRECT"),
-    udpateAppleWallet: envFlag("UPDATE_APPLE_WALLET"),
   });
 });
 
@@ -296,66 +278,22 @@ setInterval(() => {
     .catch((err) => console.error("[healthz] Ping failed:", err));
 }, 14 * 60 * 1000); // 14 minutes
 
-app.get("/hasPass", async (req, res) => {
-  const { email, platform } = req.query;
-  console.time("hasPass");
-  try {
-    const exists =
-      platform === "apple"
-        ? await hasApplePass(email)
-        : await hasGooglePass(email);
-    res.json({ exists });
-  } catch (err) {
-    console.error("hasPass error:", err);
-    res.status(500).json({ error: "Server error" });
-  }
-  console.timeEnd("hasPass");
-});
-
-app.post("/create-pass", requireCheckInToken, async (req, res) => {
-  const { email, name, platform } = req.body;
-  console.time("createPass");
-  try {
-    if (platform === "apple") {
-      const { url } = await createApplePass(email, name, (isUpdate = false));
-      res.json({ url });
-    } else {
-      await createPassClass();
-      const button = await createGooglePass(email, name);
-      res.json({ button });
-    }
-    console.log(`${name} created a pass and checked in.`);
-  } catch (err) {
-    console.error("create-pass error:", err);
-    res.status(500).json({ error: "Failed to create pass" });
-  }
-  console.timeEnd("createPass");
-});
-
 app.post("/record-visit", requireCheckInToken, async (req, res) => {
-  const { email, platform, name } = req.body;
-  console.time("recordVisit");
+  const { email, name } = req.body;
+  if (!email) {
+    return res.status(400).json({ message: "Sign in to check in." });
+  }
   try {
-    if (platform === "apple") {
-      const { url, hasRegisteredDevice, userId } = await createApplePass(
-        email,
-        name,
-        (isUpdate = true)
-      );
-      res.json({ url, hasRegisteredDevice, userId });
-    } else {
-      const userId = await updatePassObject(email, name);
-      res.status(200).json({ message: "Visit recorded", userId });
-    }
-    console.log(`${name} checked in.`);
+    const card = await checkIn(email, name);
+    res.json(card);
+    console.log(`${card.name} ${card.alreadyCheckedIn ? "was already checked in" : "checked in"}.`);
   } catch (err) {
     console.error("record-visit error:", err);
-    const code = err.statusCode || 500;
-    res.status(code).json({ message: err.message || "Failed to record visit" });
+    res.status(500).json({ message: "Couldn’t check you in. Please try again." });
   }
-  console.timeEnd("recordVisit");
 });
 
+// The /v1 routes serve Apple Wallet passes that guests added before the web card replaced them.
 // Register device
 app.post(
   "/v1/devices/:deviceLibraryIdentifier/registrations/:passTypeIdentifier/:serialNumber",
@@ -432,19 +370,6 @@ app.get("/v1/passes/:passTypeIdentifier/:serialNumber", async (req, res) => {
     res.status(500).send("Internal Server Error");
   }
   console.timeEnd("getUpdatedPass");
-});
-
-// Push Trigger Route
-app.get("/push-update", async (req, res) => {
-  console.time("pushUpdate");
-  try {
-    const { email } = req.query;
-    await sendPushUpdateByEmail(email);
-    res.send("Push sent");
-  } catch (err) {
-    res.status(500).send(err.message);
-  }
-  console.timeEnd("pushUpdate");
 });
 
 const PORT = process.env.PORT || 3000;

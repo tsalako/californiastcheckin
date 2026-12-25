@@ -28,8 +28,7 @@ For any questions or issues, please submit an issue on this repository.
 
 ## Auto check-in safety
 
-The automatic check-in switches (`AUTO_PASS_CREATION`, `AUTO_VISIT_RECORDING`,
-`AUTO_CLICK_CREATION_LINKS`, and `AUTO_CLICK_RECORDING_LINKS`) can be limited to
+The automatic check-in switch (`AUTO_VISIT_RECORDING`) can be limited to
 links that include a shared token. Set `CHECKIN_AUTO_TOKEN` and write the NFC tag
 with a URL like:
 
@@ -40,15 +39,9 @@ https://your-domain.example/?checkin=<CHECKIN_AUTO_TOKEN>
 When `CHECKIN_AUTO_TOKEN` is set, visits to `/` without the matching `checkin` or
 `autoToken` query parameter do not show the check-in action buttons or run the
 automatic flow. Server-side check-in endpoints also require the token, so a bare
-homepage visit is not enough to create a pass, record a visit, or add companion
+homepage visit is not enough to record a visit or add companion
 check-ins. The browser page strips the token from the visible URL after the
-authorized page load and clears its in-memory copy after a successful pass
-creation or visit recording.
-
-To try to leave the browser after the wallet link opens, set
-`CLOSE_AFTER_WALLET_REDIRECT=true`. Browsers may block scripted tab closing when
-the tab was not opened by JavaScript, so this is a best-effort cleanup rather
-than an access-control mechanism.
+authorized page load and clears its in-memory copy after a successful check-in.
 
 ## Protected admin pages
 

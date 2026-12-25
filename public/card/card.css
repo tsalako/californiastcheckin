@@ -1,0 +1,86 @@
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  background: #f5f7fa;
+  font-family: 'Google Sans', 'Roboto', system-ui, sans-serif;
+}
+
+.card-view { width: 100%; max-width: 400px; padding: 28px 16px 40px; color: #1e1e1e; }
+.card-status { text-align: center; margin-bottom: 20px; }
+.card-status h1 { font-size: 24px; line-height: 1.25; margin: 0 0 4px; overflow-wrap: anywhere; outline: none; }
+.card-status p { margin: 0; color: #4b5563; font-size: 16px; }
+
+.card {
+  border-radius: 18px; overflow: hidden; background: #1e293b; color: #f8fafc;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+}
+.card-brand { display: flex; align-items: center; gap: 4px; padding: 10px; font-weight: 500; }
+.card-brand img { width: 44px; height: 44px; }
+.card-photo { display: block; width: calc(100% - 28px); margin: 0 14px; border-radius: 10px; aspect-ratio: 670 / 350; object-fit: cover; }
+.card-panel {
+  min-height: 206px; padding: 18px; display: flex; flex-direction: column; justify-content: center;
+}
+.card-panel-pending { visibility: hidden; }
+.card-panel-busy { text-align: center; }
+.card-panel h2 { font-size: 22px; line-height: 1.25; font-weight: 600; margin: 0 0 4px; overflow-wrap: anywhere; }
+.card-panel p { font-size: 16px; line-height: 1.4; margin: 0 0 18px; overflow-wrap: anywhere; }
+.card-panel .g_id_signin { align-self: center; min-height: 44px; }
+.card-cloud { display: block; width: 76px; margin: 0 auto 14px; overflow: visible; }
+.card-cloud path { fill: none; stroke: currentColor; stroke-width: 3; stroke-dasharray: 6 5; }
+.card-button {
+  width: 100%; padding: 13px 16px; border: 0; border-radius: 8px;
+  background: #fff; color: #1e293b; font: inherit; font-weight: 600; cursor: pointer;
+}
+.card-link {
+  align-self: center; margin-top: 6px; padding: 10px; border: 0; background: none;
+  color: inherit; font: inherit; font-size: 15px; text-decoration: underline; cursor: pointer;
+}
+.card-panel form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.card-panel .wide { grid-column: 1 / -1; }
+.card-panel label { font-size: 14px; }
+.card-panel input {
+  display: block; width: 100%; margin-top: 4px; padding: 11px 12px;
+  border: 1px solid #94a3b8; border-radius: 8px; background: #fff; color: #1e1e1e; font: inherit; font-size: 16px;
+}
+.card :focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
+
+.card-body { padding: 16px 18px 20px; }
+.card-name { font-size: 22px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.card-facts { display: flex; justify-content: space-between; gap: 16px; margin: 14px 0 0; }
+.card-facts dt { font-size: 13px; opacity: 0.85; }
+.card-facts dd { margin: 2px 0 0; font-size: 18px; font-weight: 500; }
+.card-facts dd.card-visits { font-size: 40px; font-weight: 700; line-height: 1; margin-top: 4px; }
+.card-side { text-align: right; }
+.card-side div + div { margin-top: 10px; }
+.card-progress { font-size: 14px; margin: 10px 0 0; }
+
+.card-punches {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 64px));
+  gap: 9px 6px;
+  margin-top: 18px;
+}
+.card-punches svg { display: block; width: 100%; overflow: visible; }
+.card-punches text { font-size: 26px; font-weight: 600; text-anchor: middle; }
+.punch-edge { fill: #8d95a1; }
+.punch-hole { fill: #f5f7fa; }
+.punch-open { stroke: currentColor; stroke-width: 2.5; stroke-opacity: 0.6; stroke-dasharray: 6 5; }
+.punch-goal { stroke: currentColor; stroke-width: 5; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .card { transition: background-color 0.5s, color 0.5s; }
+  .card-body { animation: appear 0.4s; }
+  .card-cloud { animation: pulse 1s ease-in-out infinite alternate; }
+  @keyframes appear { from { opacity: 0; } }
+  @keyframes pulse { from { opacity: 0.35; } }
+  .punch-new {
+    transform-origin: 50px 34px;
+    animation: punch 0.3s 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+  }
+  @keyframes punch { from { transform: scale(0); } }
+}

@@ -38,7 +38,7 @@ const LEVELS = [
     visits: 18,
     name: "Power Napper",
     image: "power-napper.png",
-    backgroundColor: "#10b981",
+    backgroundColor: "#047857",
     foregroundColor: "#ffffff",
   },
   {
@@ -83,4 +83,8 @@ function getLevelDetails(visitCount) {
   return currentLevel;
 }
 
-module.exports = { getLevelDetails };
+function getNextLevel(visitCount) {
+  return LEVELS.find((level) => level.visits > visitCount) || null;
+}
+
+module.exports = { getLevelDetails, getNextLevel };
