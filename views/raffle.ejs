@@ -48,8 +48,10 @@
         <% }) %>
       </select>
       <% if (raffle) { %>
+        <%# Older raffles were saved with a time zone offset, so step back from midnight to get the right end day. %>
+        <% const lastDay = new Date(new Date(raffle.end).getTime() - 12 * 60 * 60 * 1000); %>
         <div class="mt-4 text-sm text-gray-600">
-          Range: <%= new Date(raffle.start).toLocaleDateString('en-US', { timeZone: 'UTC' }) %> – <%= new Date(raffle.end).toLocaleDateString('en-US', { timeZone: 'UTC' }) %> ·
+          Range: <%= new Date(raffle.start).toLocaleDateString('en-US', { timeZone: 'UTC' }) %> – <%= lastDay.toLocaleDateString('en-US', { timeZone: 'UTC' }) %> ·
           Entries: <%= raffle.totalEntries %> ·
           Winners target: <%= raffle.winnersTarget %>
         </div>

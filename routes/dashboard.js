@@ -221,8 +221,10 @@ router.get("/dashboard", async (req, res) => {
     const labels =
       !isAll && start && end ? getChartLabelsForRange(start, end) : null;
 
-    const startDt = start ? new Date(start + "T00:00:00") : null;
-    const endDt = end ? new Date(end + "T23:59:59.999") : null;
+    // The queries compare these with Pacific wall-clock times. The "Z" keeps the times as
+    // written, whatever time zone the server runs in.
+    const startDt = start ? new Date(start + "T00:00:00Z") : null;
+    const endDt = end ? new Date(end + "T23:59:59.999Z") : null;
 
     // Helpers: conditionally apply BETWEEN only when we have a range
     const betweenVisit = isAll
