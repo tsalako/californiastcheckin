@@ -1,6 +1,7 @@
 // routes/retro.js
 const express = require("express");
 const router = express.Router();
+const { formatInTimeZone } = require("date-fns-tz");
 const { prisma } = require("../utils/db");
 const {
   addRetroAnonymousVisit,
@@ -19,7 +20,8 @@ async function renderRetro(res, locals = {}) {
   } catch (e) {
     console.error("Failed to load people for retro search:", e);
   }
-  res.render("retro", { users, ...locals });
+  const today = formatInTimeZone(new Date(), "America/Los_Angeles", "yyyy-MM-dd");
+  res.render("retro", { users, today, ...locals });
 }
 
 // GET form

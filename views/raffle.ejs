@@ -1,11 +1,16 @@
 <!doctype html><html><head>
-  <meta charset="utf-8"><title>Raffle</title>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Raffle</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    #wheel { width: 480px; height: 480px; }
+    #wheel { width: 480px; max-width: 100%; aspect-ratio: 1; }
     .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+    /* Stack the columns on phones; long emails may wrap. */
+    @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
+    .grid > * { min-width: 0; }
+    li > span { min-width: 0; overflow-wrap: anywhere; }
   </style>
 </head><body class="p-6">
+  <%- include('partials/admin-link') %>
   <h1 class="text-2xl font-semibold mb-4">Raffle</h1>
 
   <% if (error) { %>

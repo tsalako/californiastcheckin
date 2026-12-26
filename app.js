@@ -265,10 +265,12 @@ app.post("/auth/manual", (req, res) => {
   res.json({ ok: true, identity });
 });
 
+app.use("/admin", requireProtectedPagePassword);
 app.use("/dashboard", requireProtectedPagePassword);
 app.use("/raffle", requireProtectedPagePassword);
 app.use("/retro", requireProtectedPagePassword);
 app.use("/cards", requireProtectedPagePassword);
+app.get("/admin", (req, res) => res.render("admin"));
 app.use(dashboardRoute);
 app.use("/raffle", raffleRoutes);
 app.use("/retro", retroRoutes);

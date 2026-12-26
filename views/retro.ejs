@@ -2,10 +2,12 @@
 <html>
 <head>
   <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Retroactive Visits</title>
   <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="p-6 max-w-2xl mx-auto">
+  <%- include('partials/admin-link') %>
   <h1 class="text-2xl font-semibold mb-4">Add Retroactive Visits</h1>
 
   <% if (typeof message !== 'undefined' && message) { %>
@@ -48,7 +50,7 @@
     <div class="grid grid-cols-2 gap-4">
       <div>
         <label class="font-medium block">Date</label>
-        <input type="date" name="date" class="border p-2 rounded w-full">
+        <input type="date" name="date" value="<%= today %>" required class="border p-2 rounded w-full">
       </div>
       <div>
         <label class="font-medium block">Count</label>

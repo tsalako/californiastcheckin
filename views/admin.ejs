@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>California St Admin</title>
+    <%- include('partials/admin-icon') %>
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; background: #f5f7fa; color: #1e1e1e; font-family: 'Google Sans', 'Roboto', system-ui, sans-serif; }
+      main { max-width: 640px; margin: 0 auto; padding: 32px 16px; }
+      h1 { font-size: 24px; margin: 0 0 20px; }
+      nav { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
+      nav a {
+        display: block; padding: 20px; border-radius: 14px; background: #1e293b; color: #f8fafc;
+        text-decoration: none;
+      }
+      nav a:hover { background: #334155; }
+      nav a:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+      nav strong { display: block; font-size: 20px; font-weight: 600; }
+      nav span { display: block; margin-top: 4px; font-size: 15px; opacity: 0.85; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>California St Admin</h1>
+      <nav aria-label="Admin pages">
+        <a href="/retro"><strong>Retro</strong><span>Add past visits</span></a>
+        <a href="/dashboard"><strong>Dashboard</strong><span>Visits, leaderboard and update log</span></a>
+        <a href="/cards"><strong>Cards</strong><span>Look through everyone’s cards</span></a>
+        <a href="/raffle"><strong>Raffle</strong><span>Draw winners and assign prints</span></a>
+      </nav>
+    </main>
+  </body>
+</html>

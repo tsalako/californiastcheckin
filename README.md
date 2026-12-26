@@ -51,13 +51,14 @@ what stops the sign-in cookie from being forged.
 ## Protected admin pages
 
 Set `ADMIN_PASSWORD` to require a shared password before viewing or submitting
-the dashboard, raffle, retroactive visit, and guest card pages:
+the admin landing page (`/admin`), dashboard, raffle, retroactive visit, and guest
+card pages:
 
 ```text
 ADMIN_PASSWORD=choose-a-strong-password
 ```
 
 `PROTECTED_PAGE_PASSWORD` is also accepted as a fallback. If neither variable is
-set, `/dashboard`, `/raffle`, `/retro`, and `/cards` return a configuration error instead
+set, `/admin`, `/dashboard`, `/raffle`, `/retro`, and `/cards` return a configuration error instead
 of opening. When the password is required, those URLs show an in-page password
 prompt and continue to the requested page after a successful login.
