@@ -285,6 +285,8 @@ function envFlag(name) {
 app.get("/", (req, res) => {
   const autoCheckInAuthorized = isCheckInAuthorized(req);
 
+  // A saved copy of this page could be older than the card script it loads.
+  res.set("Cache-Control", "no-store");
   res.render("index", {
     googleClientId: process.env.GCP_PROJECT_ID,
     autoCheckInAuthorized,

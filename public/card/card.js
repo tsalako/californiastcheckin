@@ -140,12 +140,17 @@
     byId("cardLastVisit").textContent = card.lastVisit || "This is your first";
     byId("cardProgress").textContent = progressText(card);
     drawPunches(card);
-    byId("cardYears").replaceChildren(...(card.years || []).map(yearSection));
 
     byId("card").style.backgroundColor = card.level.background;
     byId("card").style.color = card.level.foreground;
     byId("cardPanels").hidden = true;
     byId("cardDetails").hidden = false;
+    // An extra: the card should still show without it, e.g. on a page saved by an older version.
+    try {
+      byId("cardYears").replaceChildren(...(card.years || []).map(yearSection));
+    } catch (err) {
+      console.warn("Could not show the years in review.", err);
+    }
     byId("cardTitle").focus();
     window.scrollTo(0, 0);
   };
