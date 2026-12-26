@@ -81,7 +81,8 @@
         </div>
         <p id="viewerMessage" class="viewer-message">Pick a guest to see their card.</p>
         <div id="cardView" class="card-view" hidden>
-          <div class="card-status">
+          <%# The greeting is for the guest; card.js still fills it in. %>
+          <div class="card-status" hidden>
             <h1 id="cardTitle" tabindex="-1"></h1>
             <p id="cardSubtitle"></p>
           </div>
